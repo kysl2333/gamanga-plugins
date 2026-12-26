@@ -24,7 +24,7 @@ https://cdn.jsdelivr.net/gh/kysl2333/gamanga-plugins@main/index.json
 | --- | --- | --- | --- |
 | `g-copymanga` | **G-拷贝漫画** | `4.1.0` | 发现页、搜索、账号登录、章节分组、强制刷新、自定义地址、防封策略 |
 | `g-goda` | **G-Goda漫画** | `2.0.0` | 发现页、搜索、章节分组、自定义地址 |
-| `g-komiic` | **G-Komiic** | `2.1.0` | 发现页、分类筛选、搜索、账号登录、章节分组、自定义地址 |
+| `g-komiic` | **G-Komiic** | `2.2.0` | 发现页、分类筛选、搜索、账号登录、章节分组、自定义地址 |
 | `g-mangabz` | **G-MangaBZ** | `2.0.0` | 发现页、题材筛选、搜索、章节分组、自定义地址 |
 
 ## 使用 AI 编写自定义插件（Agent Skill）

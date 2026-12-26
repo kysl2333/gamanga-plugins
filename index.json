@@ -2,10 +2,10 @@
   {
     "key": "g-copymanga",
     "name": "G-拷贝漫画",
-    "version": "4.1.0",
+    "version": "4.2.0",
     "fileName": "scripts/g-copymanga.js",
-    "description": "拷贝漫画（CopyManga）V4.1 Gamanga 原生完全版插件",
-    "sha256": "9e5b29deed54d311c304164487b0e4ab59616f01fb5d3ea6a8b469a8b67d7672",
+    "description": "拷贝漫画（CopyManga）V4.2 Gamanga 原生完全版插件",
+    "sha256": "ed64c10cb60544c68e45476af46a3264f9cc9af23a45bf27f52a89dac4bbe4a9",
     "updatedAt": "2026-12-27"
   },
   {
@@ -20,10 +20,10 @@
   {
     "key": "g-komiic",
     "name": "G-Komiic",
-    "version": "2.1.0",
+    "version": "2.2.0",
     "fileName": "scripts/g-komiic.js",
     "description": "Komiic V2 Gamanga 原生完全版插件",
-    "sha256": "333458ba266ca15d7ad49381bf48f7dac97687711cdb6fbc4d3e7e6b63a77c0d",
+    "sha256": "1572da917eb60c6ea7eb5245f656358a18609020e5149ed170ab0052b644594d",
     "updatedAt": "2026-12-27"
   },
   {

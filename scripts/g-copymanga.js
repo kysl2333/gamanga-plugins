@@ -12,7 +12,7 @@
 class CopyMangaSource extends ComicSource {
   name = "G-拷贝漫画";
   key = "g-copymanga";
-  version = "4.1.0";
+  version = "4.2.0";
   minAppVersion = "1.0.0";
   url = "https://www.copy5000.com";
 
@@ -298,9 +298,21 @@ class CopyMangaSource extends ComicSource {
         }
         return "";
       }
+      function gaPickImgUrl(img) {
+        if (!img) return "";
+        var attrs = ["data-src", "data-original", "src"];
+        var fallback = "";
+        for (var k = 0; k < attrs.length; k++) {
+          var v = (img.getAttribute(attrs[k]) || "").trim();
+          if (!v || /^(?:data|blob|javascript):/i.test(v)) continue;
+          if (!fallback) fallback = v;
+          if (v.indexOf("/static/") < 0) return v;
+        }
+        return fallback;
+      }
       function gaExtractCards(root, maxCount) {
         var out = [];
-        var seen = {};
+        var seen = Object.create(null);
         var as = (root || document).querySelectorAll('a[href*="/comic/"]');
         var limit = maxCount || 80;
         for (var i = 0; i < as.length && out.length < limit; i++) {
@@ -313,17 +325,11 @@ class CopyMangaSource extends ComicSource {
           try { pw = decodeURIComponent(m[1]); } catch (_de) {}
           if (!pw || seen[pw]) continue;
           var title = gaTitleOf(a);
-          var img = a.querySelector("img");
-          var cover = img ? (img.getAttribute("data-src") || img.getAttribute("data-original") || img.getAttribute("src") || "") : "";
-          if (!cover && a.parentElement) {
-            var sibImg = a.parentElement.querySelector("img");
-            if (sibImg) {
-              cover = sibImg.getAttribute("data-src") || sibImg.getAttribute("data-original") || sibImg.getAttribute("src") || "";
-            }
-          }
+          var host = a.closest(".exemptComicItem,.ranking-all-box,.rankList-item,.comicList-item,li,.col-auto,.col-3,.col-4") || a.parentElement;
+          var cover = gaPickImgUrl(a.querySelector("img"));
+          if (!cover && host) cover = gaPickImgUrl(host.querySelector("img"));
           if (!title && !cover) continue;
           var author = "";
-          var host = a.closest(".exemptComicItem,.rankList-item,.comicList-item,li,.col-auto,.col-3,.col-4") || a.parentElement;
           if (host) {
             var ae = host.querySelector('a[href*="/author/"],[class*=author]');
             if (ae) author = gaTextOf(ae).slice(0, 48);
@@ -677,7 +683,7 @@ class CopyMangaSource extends ComicSource {
       {
         id: "library",
         title: "分类浏览",
-        subtitle: "按排序、地区与题材浏览作品",
+        subtitle: "按排序、地区、状态与题材浏览作品",
         supportsPagination: true,
         filters: [
           {
@@ -692,15 +698,25 @@ class CopyMangaSource extends ComicSource {
             ],
           },
           {
-            key: "top",
-            label: "地区/状态",
+            key: "region",
+            label: "地区",
             default: "",
             options: [
               { value: "", label: "全部" },
-              { value: "japan", label: "日漫" },
-              { value: "korea", label: "韩漫" },
-              { value: "west", label: "美漫" },
-              { value: "finish", label: "已完结" },
+              { value: "0", label: "日漫" },
+              { value: "1", label: "韩漫" },
+              { value: "2", label: "美漫" },
+            ],
+          },
+          {
+            key: "status",
+            label: "状态",
+            default: "",
+            options: [
+              { value: "", label: "全部" },
+              { value: "0", label: "连载中" },
+              { value: "1", label: "已完结" },
+              { value: "2", label: "短篇" },
             ],
           },
           {
@@ -714,15 +730,18 @@ class CopyMangaSource extends ComicSource {
           const p = Math.max(1, Number(page || 1));
           const f = filters && typeof filters === "object" ? filters : {};
           const ordering = String(f.ordering || "-popular").trim();
-          const top = String(f.top || "").trim();
+          const region = /^(0|1|2)$/.test(String(f.region || "").trim()) ? String(f.region).trim() : "";
+          const status = /^(0|1|2)$/.test(String(f.status || "").trim()) ? String(f.status).trim() : "";
           const theme = String(f.theme || "").trim();
           const origin = this._resolveOrigin();
           const offset = (p - 1) * 50;
           const query = [];
           if (ordering) query.push("ordering=" + encodeURIComponent(ordering));
-          if (top) query.push("top=" + encodeURIComponent(top));
+          if (region) query.push("region=" + encodeURIComponent(region));
+          if (status) query.push("status=" + encodeURIComponent(status));
           if (theme) query.push("theme=" + encodeURIComponent(theme));
           if (offset > 0) query.push("offset=" + offset);
+          query.push("limit=50");
           const targetUrl = origin + "/comics" + (query.length > 0 ? "?" + query.join("&") : "");
           const cacheKey = "lib|" + targetUrl;
           const cached = this._cacheGet(this._discoverCache, cacheKey, 10 * 60 * 1000);
@@ -732,7 +751,8 @@ class CopyMangaSource extends ComicSource {
             (function() {
               ${this._blockHelperJs()}
               ${this._cardHelpersJs()}
-              var items = gaExtractCards(document, 60);
+              var box = document.querySelector(".exemptComic-box");
+              var items = box ? gaExtractCards(box, 60) : [];
               if (items.length === 0) {
                 var blk = gaCopyBlocked();
                 if (blk) return { blocked: blk };
@@ -741,7 +761,7 @@ class CopyMangaSource extends ComicSource {
                   window.__gaLibEmpty = 0;
                 }
                 window.__gaLibEmpty = (window.__gaLibEmpty || 0) + 1;
-                if (window.__gaLibEmpty <= 8) return null;
+                if (window.__gaLibEmpty <= 10) return null;
               } else {
                 window.__gaLibEmpty = 0;
               }
@@ -750,9 +770,9 @@ class CopyMangaSource extends ComicSource {
           `;
 
           const probed = await Browser.eval(targetUrl, expr, {
-            timeoutMs: 35000,
-            settleMs: 1400,
-            stableRoundsRequired: 2,
+            timeoutMs: 30000,
+            settleMs: 400,
+            stableRoundsRequired: 1,
             evaluateOnce: false,
           });
           if (probed && probed.blocked) await this._handleBlockedSignal(probed.blocked);
@@ -773,9 +793,8 @@ class CopyMangaSource extends ComicSource {
           {
             key: "audience",
             label: "频道",
-            default: "",
+            default: "male",
             options: [
-              { value: "", label: "全部" },
               { value: "male", label: "男频" },
               { value: "female", label: "女频" },
             ],
@@ -794,57 +813,50 @@ class CopyMangaSource extends ComicSource {
         ],
         load: async (_page, filters) => {
           const f = filters && typeof filters === "object" ? filters : {};
-          const audience = String(f.audience || "").trim();
-          const period = String(f.period || "day").trim();
+          const rawAud = String(f.audience || "male").trim();
+          const rawPer = String(f.period || "day").trim();
+          const audience = rawAud === "female" ? "female" : "male";
+          const period = /^(day|week|month|total)$/.test(rawPer) ? rawPer : "day";
           const origin = this._resolveOrigin();
-          const cacheKey = "rank|" + origin + "|" + audience + "|" + period;
+          const targetUrl = origin + "/rank?type=" + encodeURIComponent(audience) + "&table=" + encodeURIComponent(period);
+          const cacheKey = "rank|" + targetUrl;
           const cached = this._cacheGet(this._discoverCache, cacheKey, 15 * 60 * 1000);
           if (cached) return cached;
 
-          const audienceText = audience === "male" ? "男" : (audience === "female" ? "女" : "");
-          const periodText = period === "week" ? "周" : (period === "month" ? "月" : (period === "total" ? "总" : "日"));
           const expr = `
             (function() {
               ${this._blockHelperJs()}
               ${this._cardHelpersJs()}
-              var aud = ${JSON.stringify(audienceText)};
-              var per = ${JSON.stringify(periodText)};
-              try {
-                var key = aud + "|" + per + "|" + location.href;
-                if (window.__gaRankClickedKey !== key) {
-                  var controls = document.querySelectorAll("a,button,[role='tab']");
-                  var audTarget = null;
-                  var perTarget = null;
-                  for (var ti = 0; ti < controls.length && ti < 300; ti++) {
-                    var el = controls[ti];
-                    var txt = gaTextOf(el);
-                    if (!txt || txt.length > 16) continue;
-                    if (aud && !audTarget && (txt === aud + "频" || txt === aud + "頻")) {
-                      audTarget = el;
-                    }
-                    if (!perTarget && per && (
-                      txt === per + "榜" ||
-                      txt === "上升最快" && per === "日" ||
-                      (txt === "總榜" || txt === "总榜" || txt === "總榜單" || txt === "总榜单") && per === "总" ||
-                      txt === "最近7天" && per === "周" ||
-                      txt === "最近30天" && per === "月"
-                    )) {
-                      perTarget = el;
-                    }
-                  }
-                  var clicked = false;
-                  if (audTarget) { audTarget.click(); clicked = true; }
-                  if (perTarget) { perTarget.click(); clicked = true; }
-                  if (clicked) {
-                    window.__gaRankClickedKey = key;
-                    return null;
-                  }
-                  window.__gaRankMiss = (window.__gaRankMiss || 0) + 1;
-                  if (window.__gaRankMiss <= 4) return null;
-                  window.__gaRankClickedKey = key;
-                }
-              } catch (e) {}
-              var items = gaExtractCards(document, 40);
+              var listRoot = document.querySelector("ul.ranking-all");
+              var cards = listRoot ? listRoot.querySelectorAll("li") : [];
+              var items = [];
+              var seen = Object.create(null);
+              for (var i = 0; i < cards.length && items.length < 50; i++) {
+                var li = cards[i];
+                var box = li.querySelector(".ranking-all-box") || li;
+                var link = box.querySelector('a[href*="/comic/"]');
+                if (!link) continue;
+                var href = link.getAttribute("href") || "";
+                if (href.indexOf("/chapter/") >= 0) continue;
+                var m = /\\/comic\\/([^\\/?#]+)/.exec(href);
+                if (!m) continue;
+                var pw = m[1];
+                try { pw = decodeURIComponent(m[1]); } catch (_de) {}
+                if (!pw || seen[pw]) continue;
+                var titleEl = box.querySelector("p.threeLines,p.twoLines,p.oneLine");
+                var title = titleEl ? (titleEl.getAttribute("title") || gaTextOf(titleEl)).trim() : gaTitleOf(link);
+                var cover = gaPickImgUrl(box.querySelector("img"));
+                if (!title && !cover) continue;
+                var ae = box.querySelector('a[href*="/author/"]');
+                var author = ae ? gaTextOf(ae).slice(0, 48) : "";
+                seen[pw] = 1;
+                items.push({
+                  sourceId: pw,
+                  title: title || pw,
+                  coverUrl: cover || "",
+                  subTitle: author,
+                });
+              }
               if (items.length === 0) {
                 var blk = gaCopyBlocked();
                 if (blk) return { blocked: blk };
@@ -861,10 +873,10 @@ class CopyMangaSource extends ComicSource {
             })()
           `;
 
-          const probed = await Browser.eval(origin + "/rank", expr, {
-            timeoutMs: 35000,
-            settleMs: 1600,
-            stableRoundsRequired: 2,
+          const probed = await Browser.eval(targetUrl, expr, {
+            timeoutMs: 30000,
+            settleMs: 350,
+            stableRoundsRequired: 1,
             evaluateOnce: false,
           });
           if (probed && probed.blocked) await this._handleBlockedSignal(probed.blocked);

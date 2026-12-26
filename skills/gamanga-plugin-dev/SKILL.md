@@ -20,14 +20,17 @@ metadata:
 
 ## 标准开发工作流
 
-### 1. 调研目标站点
+### 1. 调研目标站点（实证映射，严禁盲猜）
 
 先分析用户提供的 URL、页面 HTML 或接口抓包，确认以下事实：
 1. 数据来源形态：
    - **静态 HTML**：适合 `Network.get` + `new HtmlDocument(html)`。
    - **JSON / GraphQL API**：适合 `Network.get` / `Network.post`（原生 Rust `wreq`，支持 `Promise.all` 并发）。
    - **强客户端渲染 / 会话依赖**：需启用 `capabilities.requiresBrowser = true` 并配合 `Browser.eval` 与 `navPacer`。
-2. 认证与图片加载要求：
+2. **筛选器与页面语义核实**：
+   - HTML 站点：直接读取目标页面的筛选区 `<a href>` / `<select>` / `<form>` 抽取真实参数名、路径模板与合法值；同时识别**主列表专属容器**（区分于顶部轮播、侧栏推荐或底部猜你喜欢）。
+   - GraphQL / JSON API 站点：核实真实 Schema（特别是 Non-Null `!` 变量约束与枚举值），并实测各枚举/排序参数是否真能返回不同结果（防止服务端静默回退成默认排序）。
+3. 认证与图片加载要求：
    - 是否需要登录（优先网页登录 `account.loginWithWebview`，其次密码或 Cookie 登录）。
    - 封面和正文图是否需要 `Referer`、动态请求头、响应解密或像素分片还原。
    - 正文接口是否已返回图片原生像素尺寸 `width`/`height`。
@@ -49,6 +52,10 @@ metadata:
 
 - **原生元信息与可变域名**：填好 `name`、`key`（小写 `[a-z0-9_-]`）、`version`（SemVer 2.0.0）、`minAppVersion` 与真实站点根地址 `url`；所有请求统一经 `this.loadSetting("baseUrl")` 读取用户自定义地址回退至 `this.url`。
 - **原生发现页与刷新穿透**：优先实现 `discover.tabs`（支持 `featured` / `row` / `grid` 布局与 `filters`）；实现 `comic.loadInfo(id, forceRefresh)` 并在 `forceRefresh === true` 时穿透内存缓存。
+- **容器隔离与 URL 直达优先**：
+  - 提取列表或榜单时，必须限定在**主列表专属容器**内查询，**严禁**对整个 `document` 扫链接（避免把轮播 Banner 或侧栏推荐混入或覆盖真实筛选结果）；主列表尚未渲染时返回 `null` 继续轮询，绝不降级全页扫描。
+  - 榜单/分类/筛选/分页只要存在 URL 参数形态，一律直接拼接目标 URL 加载，**避免**先开默认页再盲点 DOM Tab（更快、更稳且不易失效）。
+  - 提取封面图时按 `data-src` / `data-original` / `src` 顺序挑选，跳过 `data:`/`blob:`/`javascript:` 与静态占位图路径。
 - **封面性能（关键）**：若封面图仅需附加 `Referer: <origin>/`，直接设置 `capabilities.coverRefererRequired = true`，**不要**定义无意义的 `onThumbnailLoad`，避免列表几十张封面排队占用 QuickJS 单线程锁。
 - **单页图片原生尺寸与请求头**：在 `loadEp` 中，若站点 API 已提供图片像素尺寸，返回 `{ url, width, height, referer?, headers? }`（`1..65536` 正整数成对透传），可消除条漫占位跳动。
 - **章节分组与排序**：宿主不会猜测乱序目录；站点返回乱序或混合卷/话/番外时，在 `loadInfo` 内按组与数字顺序排好，返回 `{ id, name, group }` 数组（单话无目录漫画返回 `chapters: null`）。
@@ -57,7 +64,7 @@ metadata:
   - `Browser.getCookies(domain, options)` 传入**纯主机名**（不带协议与路径），返回 `{ [name]: value }` 对象。
 - **隔离持久化**：使用 `this.loadData` / `this.saveData` / `this.deleteData` 保存插件数据；禁止读写 `__gamanga_` 保留前缀键。
 
-### 5. 本地静态验收
+### 5. 本地静态验收与子选项差异验真
 
 生成或修改插件后依次执行：
 
@@ -73,6 +80,10 @@ python <skill-dir>/scripts/validate_plugin.py <plugin.js>
 python -B tools/build_index.py
 python -B tools/build_index.py --check
 ```
+
+**子选项差异验真（必做，防摆设选项）**：
+- 对每个带 `filters` 的 Tab，至少抽测 2 个不同选项值（如不同排序/地区/状态/题材/周期），确认请求无报错且返回作品的前几项**真实不同**。
+- 若服务端忽略某参数或某枚举值静默回退到默认结果，必须删除该选项或替换为真正生效的参数。
 
 ### 6. 交付与实测指引
 

@@ -11,7 +11,7 @@
 class KomiicSource extends ComicSource {
   name = "G-Komiic";
   key = "g-komiic";
-  version = "2.1.0";
+  version = "2.2.0";
   minAppVersion = "1.0.0";
   url = "https://komiic.cc";
 
@@ -92,7 +92,7 @@ class KomiicSource extends ComicSource {
   static _FIELDS = "id title status year imageUrl authors{name} categories{name} description";
 
   static _HOT_QUERY =
-    "query($limit:Int!,$offset:Int!,$orderBy:OrderBy){hotComics(pagination:{limit:$limit,offset:$offset,orderBy:$orderBy,asc:false}){" +
+    "query($limit:Int!,$offset:Int!,$orderBy:OrderBy!){hotComics(pagination:{limit:$limit,offset:$offset,orderBy:$orderBy,asc:false}){" +
     KomiicSource._FIELDS + "}}";
 
   static _RECENT_QUERY =
@@ -100,7 +100,7 @@ class KomiicSource extends ComicSource {
     KomiicSource._FIELDS + "}}";
 
   static _BY_CAT_QUERY =
-    "query($catId:[ID!]!,$limit:Int!,$offset:Int!,$orderBy:OrderBy){comicByCategories(categoryId:$catId,pagination:{limit:$limit,offset:$offset,orderBy:$orderBy,asc:false}){" +
+    "query($catId:[ID!]!,$limit:Int!,$offset:Int!,$orderBy:OrderBy!){comicByCategories(categoryId:$catId,pagination:{limit:$limit,offset:$offset,orderBy:$orderBy,asc:false}){" +
     KomiicSource._FIELDS + "}}";
 
   static _SEARCH_QUERY =
@@ -376,14 +376,15 @@ class KomiicSource extends ComicSource {
             options: [
               { value: "MONTH_VIEWS", label: "本月热门" },
               { value: "VIEWS", label: "总人气" },
-              { value: "FAVORITE_COUNT", label: "最多收藏" },
+              { value: "MONTH_FAVORITES", label: "本月收藏" },
+              { value: "DATE_CREATED", label: "最新上架" },
             ],
           },
         ],
         load: async (page, filters) => {
           const p = Math.max(1, Number(page || 1));
           const limit = KomiicSource._PAGE_SIZE;
-          const allowed = new Set(["MONTH_VIEWS", "VIEWS", "FAVORITE_COUNT"]);
+          const allowed = new Set(["MONTH_VIEWS", "VIEWS", "MONTH_FAVORITES", "DATE_CREATED"]);
           const rawOrder = String((filters && filters.orderBy) || "MONTH_VIEWS");
           const orderBy = allowed.has(rawOrder) ? rawOrder : "MONTH_VIEWS";
           const data = await this._gql(KomiicSource._HOT_QUERY, {
@@ -433,6 +434,7 @@ class KomiicSource extends ComicSource {
               { value: "DATE_UPDATED", label: "最近更新" },
               { value: "VIEWS", label: "总人气" },
               { value: "FAVORITE_COUNT", label: "最多收藏" },
+              { value: "MONTH_VIEWS", label: "本月热门" },
             ],
           },
         ],
@@ -440,7 +442,7 @@ class KomiicSource extends ComicSource {
           const p = Math.max(1, Number(page || 1));
           const limit = KomiicSource._PAGE_SIZE;
           const catId = String((filters && filters.catId) || "1").trim() || "1";
-          const allowed = new Set(["DATE_UPDATED", "VIEWS", "FAVORITE_COUNT"]);
+          const allowed = new Set(["DATE_UPDATED", "VIEWS", "FAVORITE_COUNT", "MONTH_VIEWS"]);
           const rawOrder = String((filters && filters.orderBy) || "DATE_UPDATED");
           const orderBy = allowed.has(rawOrder) ? rawOrder : "DATE_UPDATED";
           const data = await this._gql(KomiicSource._BY_CAT_QUERY, {
