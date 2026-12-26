@@ -25,8 +25,8 @@
 
 ```js
 class MySource extends ComicSource {
-  name = "示例漫画";            // 必填：UI 展示名
-  key = "my_source";            // 必填：全局唯一小写字母/数字/下划线/短横线
+  name = "G-示例漫画";            // 必填：UI 展示名（本仓库统一以 G- 开头）
+  key = "g-my_source";          // 必填：全局唯一（宿主归一化为小写；本仓库官方插件统一以 g- 开头）
   version = "1.0.0";            // 必填：SemVer 2.0.0（仓库更新检测依据）
   minAppVersion = "1.0.0";      // 可选：最低宿主版本
   url = "https://example.com";  // 建议填真实站点根地址（不要只填 .js 脚本 URL）
@@ -58,10 +58,10 @@ capabilities = {
     windowMs: 60000,
     maxPerWindow: 12,
   },
-  rateLimit: {                        // 可选 HTTP 令牌桶配置（仅支持 api / cover / image）
+  rateLimit: {                        // 可选 HTTP 令牌桶配置（仅支持 api / cover / image；宿主钳位范围：capacity 1..20, refillPerSec 0.2..10, minJitterMs 0..2000, maxJitterMs min..3000）
     api: { capacity: 4, refillPerSec: 1 },
-    cover: { capacity: 8, refillPerSec: 4 },
-    image: { capacity: 6, refillPerSec: 3 },
+    cover: { capacity: 20, refillPerSec: 10, minJitterMs: 0, maxJitterMs: 0 }, // 静态 CDN 封面建议放宽并发
+    image: { capacity: 8, refillPerSec: 5, minJitterMs: 10, maxJitterMs: 30 },
   },
 };
 ```
@@ -192,6 +192,8 @@ comic = {
 };
 ```
 
+> **封面加载性能提示**：如果封面图只需要附加 `Referer: <origin>/`（无需动态改写 URL 或响应体解密），**不要**定义 `onThumbnailLoad`，直接设置 `capabilities.coverRefererRequired = true`。宿主会在 `CoverCache` 中零开销直接附带 `Referer`，避免发现列表几十张封面排队占用 QuickJS 单线程互斥锁。  
+> **单页图片头透传**：`loadEp` 的 `images` 数组除纯 URL 字符串外，还支持 `{ url, referer, headers }` 对象形态（如 `X-Image-Ticket` 或章节级 `Referer`），宿主会直接采纳并在 `onImageLoad` 阶段合并。  
 > **章节排序提示**：宿主不会替你猜测乱序站点（例如「最新话置顶 + 其余正序」）。如果站点返回顺序混乱，应在插件 `loadInfo` 内按卷/话/番外与数字编号排好再返回。
 
 ---
@@ -213,10 +215,10 @@ comic = {
 | 全局对象 | 常用方法 | 说明 |
 | --- | --- | --- |
 | `Network` | `get(url, headers)` / `post(url, headers, body)` / `fetchBytes(method, url, headers, data)` / `sendRequest(method, url, headers, body)` / `setCookies(url, cookies)` / `getCookies(url)` / `deleteCookies(url)` | 原生 Rust `wreq`（BoringSSL TLS 指纹）+ 自动 SSRF 防护，支持 `Promise.all` 并发 |
-| `Browser` | `eval(url, jsExpr, options)` / `open(url, options)` / `getCookies(domain, options)` | 受控隐藏 JCEF 会话。`options` 支持 `timeoutMs` / `settleMs` / `stableRoundsRequired` / `evaluateOnce` / `lane` / `reusePage` |
+| `Browser` | `eval(url, jsExpr, options)` / `open(url, options)` / `getCookies(domain, options)` | 需声明 `capabilities.requiresBrowser = true`；`getCookies` 传入纯主机名并返回 `{ [name]: value }` 对象（非数组）。`options` 支持 `timeoutMs` / `settleMs` / `stableRoundsRequired` / `evaluateOnce` / `lane` / `reusePage` |
 | `Guard` | `report(kind, retryAfterSec)` | 上报风控（如 `"short"` / `"long"`）触发宿主熔断冷却 |
 | `Convert` | `encodeUtf8`/`decodeUtf8`/`encodeGbk`/`decodeGbk`/`encodeBase64`/`decodeBase64`/`hexEncode`/`hexDecode`/`md5`/`sha1`/`sha256`/`sha512`/`hmac`/`hmacString`/`encryptAesEcb`/`decryptAesEcb`/`encryptAesCbc`/`decryptAesCbc`/`encryptAesCfb`/`decryptAesCfb`/`encryptAesOfb`/`decryptAesOfb`/`decryptRsa`/`gzipCompress`/`gzipDecompress` | 全部走原生 Rust，零额外 JS 库 |
-| `HtmlDocument` | `new HtmlDocument(html)`、`querySelector`、`querySelectorAll`、`text`、`attributes` | 原生 CSS 选择器解析 |
+| `HtmlDocument` | `new HtmlDocument(html)`、`querySelector`、`querySelectorAll`（返回元素有 `text` / `attributes`） | 原生 CSS 选择器解析（`HtmlDocument` 本身无 `text` / `attributes`） |
 | `Storage` | `get(key)` / `set(key, val)` / `delete(key)` | 异步 KV（与 `this.loadData` 同步缓存语义一致） |
 | `UI` | `showMessage(msg)` / `showDialog(...)` | 轻提示/交互弹窗 |
 
@@ -310,10 +312,7 @@ class TemplateSource extends ComicSource {
     loadEp: async (_comicId, _epId) => {
       return { images: [] };
     },
-    onThumbnailLoad: async (url) => new ImageLoadingConfig({
-      url,
-      headers: { Referer: `${this._origin()}/` },
-    }),
+    // 封面仅需 Referer 时不定义 onThumbnailLoad（coverRefererRequired=true 由宿主零开销自动附头）
     onImageLoad: async (url) => new ImageLoadingConfig({
       url,
       headers: { Referer: `${this._origin()}/` },

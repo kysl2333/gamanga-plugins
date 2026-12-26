@@ -21,6 +21,8 @@ FORBIDDEN_PATTERNS = [
     ("Windows local path", re.compile(r"[A-Za-z]:\\(?:Users|Windows|Program Files)\\", re.IGNORECASE)),
     ("POSIX home path", re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+/", re.IGNORECASE)),
     ("Hardcoded Bearer token", re.compile(r"Bearer\s+[A-Za-z0-9._\-]{24,}", re.IGNORECASE)),
+    ("Dynamic eval() call", re.compile(r"(?<![.\w/])eval\s*\(")),
+    ("Dynamic new Function()", re.compile(r"\bnew\s+Function\s*\(")),
 ]
 
 
@@ -148,11 +150,16 @@ def check_existing_index(expected_entries: list[dict]) -> list[str]:
         return errors
 
     expected_by_key = {e["key"]: e for e in expected_entries}
+    seen_keys: set[str] = set()
     for item in current:
         if not isinstance(item, dict):
             errors.append("index.json contains non-object entry")
             continue
         key = str(item.get("key", "")).strip().lower()
+        if key in seen_keys:
+            errors.append(f"index.json contains duplicate plugin key={key!r}")
+            continue
+        seen_keys.add(key)
         exp = expected_by_key.get(key)
         if not exp:
             errors.append(f"index.json contains unknown plugin key={key!r}")

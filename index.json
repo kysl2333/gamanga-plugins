@@ -1,11 +1,38 @@
 [
   {
-    "key": "copymanga",
-    "name": "拷贝漫画",
-    "version": "4.0.0",
-    "fileName": "scripts/copymanga.js",
-    "description": "拷贝漫画（CopyManga）V4 Gamanga 原生完全版插件",
-    "sha256": "b8cdd4e4e1743d2dc0e2d58037d5090611837cdc4cc56cd6e64d82d458cad303",
+    "key": "g-copymanga",
+    "name": "G-拷贝漫画",
+    "version": "4.1.0",
+    "fileName": "scripts/g-copymanga.js",
+    "description": "拷贝漫画（CopyManga）V4.1 Gamanga 原生完全版插件",
+    "sha256": "9e5b29deed54d311c304164487b0e4ab59616f01fb5d3ea6a8b469a8b67d7672",
+    "updatedAt": "2026-12-27"
+  },
+  {
+    "key": "g-goda",
+    "name": "G-Goda漫画",
+    "version": "2.0.0",
+    "fileName": "scripts/g-goda.js",
+    "description": "Goda 漫画（包子系）V2 Gamanga 原生完全版插件",
+    "sha256": "b207dd89ce264a92a42656e0a54d31010c126a59a4d4a5a710521086348292c1",
+    "updatedAt": "2026-12-27"
+  },
+  {
+    "key": "g-komiic",
+    "name": "G-Komiic",
+    "version": "2.0.0",
+    "fileName": "scripts/g-komiic.js",
+    "description": "Komiic V2 Gamanga 原生完全版插件",
+    "sha256": "6b9a0322745cc2d9208918fca59f3ffd07a3ddfb0d429deb5ae596748e208c2e",
+    "updatedAt": "2026-12-27"
+  },
+  {
+    "key": "g-mangabz",
+    "name": "G-MangaBZ",
+    "version": "2.0.0",
+    "fileName": "scripts/g-mangabz.js",
+    "description": "MangaBZ V2 Gamanga 原生完全版插件",
+    "sha256": "1cf25843dba5c6d5d5e5e2a3cc16034455dec73252994ac27e8da5e837a605d7",
     "updatedAt": "2026-12-27"
   }
 ]

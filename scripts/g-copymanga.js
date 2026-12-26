@@ -1,30 +1,32 @@
-// 拷贝漫画（CopyManga）V4 Gamanga 原生完全版插件
+// 拷贝漫画（CopyManga）V4.1 Gamanga 原生完全版插件
 // 设计约束：
 // 1. 搜索 / 发现 / 详情 / 章节取图全程仅走内嵌浏览器单一会话（统一 Chromium TLS 指纹与 Cookie），
 //    绝不使用无 Cookie 裸 HTTP 抓网页或连撞多镜像，避免触发站点风控封禁。
 // 2. 全面接入 Gamanga 原生能力：Bento 三页签发现页、标准网页登录闭环、forceRefresh 缓存穿透、
-//    select/input/switch/callback 设置项、onThumbnailLoad 封面防盗链与 onImageLoad 回退重试。
-// 3. 完整继承历史防错经验：卷/话/番外分组智能重排（支持中文与小数编号）、解密 JSON 递归收图、
+//    select/input/switch/callback 设置项、独立静态图 CDN 限速桶与 onImageLoad 回退重试。
+// 3. 封面图走宿主 coverRefererRequired 零开销自动附加 Referer，不定义 onThumbnailLoad 以避免
+//    发现列表大量封面排队占用 QuickJS 单线程互斥锁。
+// 4. 完整继承历史防错经验：卷/话/番外分组智能重排（支持中文与小数编号）、解密 JSON 递归收图、
 //    DOM 懒加载少页截断检测与风控页 Guard 即时熔断。
 
 class CopyMangaSource extends ComicSource {
-  name = "拷贝漫画";
-  key = "copymanga";
-  version = "4.0.0";
+  name = "G-拷贝漫画";
+  key = "g-copymanga";
+  version = "4.1.0";
   minAppVersion = "1.0.0";
-  url = "https://www.copy4000.com";
+  url = "https://www.copy5000.com";
 
   settings = {
     mirror: {
       title: "常用站点镜像",
       type: "select",
-      default: "https://www.copy4000.com",
+      default: "https://www.copy5000.com",
       options: [
-        { value: "https://www.copy4000.com", text: "copy4000.com（备用推荐）" },
+        { value: "https://www.copy5000.com", text: "copy5000.com（推荐）" },
         { value: "https://www.2026copy.com", text: "2026copy.com（备用）" },
         { value: "https://www.mangacopy.com", text: "mangacopy.com（主站）" },
       ],
-      description: "若已在上方填写自定义主站地址（baseUrl），将优先使用自定义地址。",
+      description: "若已在上方填写自定义主站地址（baseUrl），将优先使用自定义地址。若切换镜像后封面加载失败，请在 baseUrl 中填入同一镜像域名。",
     },
     aesKey: {
       title: "自定义 AES 解密密钥（可选）",
@@ -55,28 +57,33 @@ class CopyMangaSource extends ComicSource {
 
   capabilities = {
     requiresBrowser: true,
-    strictGuard: true,
+    strictGuard: false,
     coverRefererRequired: true,
     downloadSupported: true,
     maxParallelChapters: 1,
     maxParallelPages: 2,
     detailAutoRefreshCooldownMs: 300000,
     compactPrefetchOnly: true,
-    matchDomainHints: ["copy4000.com", "2026copy.com", "mangacopy.com"],
-    browserAllowedDomains: ["copy4000.com", "2026copy.com", "mangacopy.com"],
+    matchDomainHints: ["copy5000.com", "2026copy.com", "mangacopy.com"],
+    browserAllowedDomains: ["copy5000.com", "2026copy.com", "mangacopy.com"],
     mangaUrlTemplate: "/comic/{id}",
     searchUrlTemplate: "/search?q={keyword}",
     loginUrl: "/login",
     navPacer: {
-      minIntervalMs: 2200,
-      jitterMaxMs: 1000,
+      minIntervalMs: 1500,
+      jitterMaxMs: 600,
       windowMs: 60000,
-      maxPerWindow: 12,
+      maxPerWindow: 16,
+    },
+    rateLimit: {
+      api: { capacity: 3, refillPerSec: 1.2, minJitterMs: 80, maxJitterMs: 220 },
+      cover: { capacity: 20, refillPerSec: 10, minJitterMs: 0, maxJitterMs: 0 },
+      image: { capacity: 8, refillPerSec: 5, minJitterMs: 10, maxJitterMs: 30 },
     },
   };
 
-  _defaultOrigin = "https://www.copy4000.com";
-  _activeOrigin = "https://www.copy4000.com";
+  _defaultOrigin = "https://www.copy5000.com";
+  _activeOrigin = "https://www.copy5000.com";
   _discoverCache = new Map();
   _searchCache = new Map();
   _detailCache = new Map();
@@ -302,7 +309,8 @@ class CopyMangaSource extends ComicSource {
           if (href.indexOf("/chapter/") >= 0) continue;
           var m = /\\/comic\\/([^\\/?#]+)/.exec(href);
           if (!m) continue;
-          var pw = decodeURIComponent(m[1]);
+          var pw = m[1];
+          try { pw = decodeURIComponent(m[1]); } catch (_de) {}
           if (!pw || seen[pw]) continue;
           var title = gaTitleOf(a);
           var img = a.querySelector("img");
@@ -555,7 +563,8 @@ class CopyMangaSource extends ComicSource {
         if (lowerPath.indexOf("/login") === 0 || lowerPath.indexOf("/web/login") === 0) {
           return false;
         }
-        if (lowerPath.indexOf("/person") === 0 || lowerPath.indexOf("/user") === 0 || lowerPath.indexOf("/account") === 0) {
+        if ((lowerPath.indexOf("/person") === 0 || lowerPath.indexOf("/user") === 0 || lowerPath.indexOf("/account") === 0) &&
+            lowerPath.indexOf("/login") < 0) {
           return true;
         }
         try {
@@ -1156,7 +1165,8 @@ class CopyMangaSource extends ComicSource {
         }
       } catch (decErr) {
         const msg = String((decErr && decErr.message) || "");
-        if (msg.indexOf("限制") >= 0 || msg.indexOf("受限") >= 0 || msg.indexOf("冷却") >= 0) {
+        if (msg.indexOf("限制") >= 0 || msg.indexOf("受限") >= 0 || msg.indexOf("冷却") >= 0 ||
+            msg.indexOf("暂停") >= 0 || msg.indexOf("频繁") >= 0) {
           throw decErr;
         }
       }
@@ -1167,7 +1177,7 @@ class CopyMangaSource extends ComicSource {
           ${this._blockHelperJs()}
           function ok(s) {
             if (!s) return false;
-            if (s.indexOf("data:") === 0) return false;
+            if (/^(?:data|blob|javascript|file):/i.test(s)) return false;
             if (s.indexOf("/static/") >= 0) return false;
             if (s.indexOf("/ads/") >= 0) return false;
             if (s.indexOf("mangafunb.fun/static") >= 0) return false;
@@ -1176,6 +1186,8 @@ class CopyMangaSource extends ComicSource {
           function add(out, s) {
             if (!ok(s)) return;
             if (s.indexOf("//") === 0) s = location.protocol + s;
+            else if (s.indexOf("/") === 0) s = location.origin + s;
+            if (!/^https?:\/\//i.test(s)) return;
             if (out.indexOf(s) < 0) out.push(s);
           }
           var out = [];
@@ -1252,7 +1264,9 @@ class CopyMangaSource extends ComicSource {
       });
       if (domRes && domRes.blocked) await this._handleBlockedSignal(domRes.blocked);
 
-      const urls = (domRes && Array.isArray(domRes.urls)) ? domRes.urls.filter(Boolean) : [];
+      const urls = (domRes && Array.isArray(domRes.urls))
+        ? domRes.urls.filter((u) => typeof u === "string" && /^https?:\/\//i.test(u))
+        : [];
       const expectedTotal = (domRes && Number(domRes.expectedTotal)) || 0;
       if (urls.length === 0) {
         throw new Error("未获取到本章图片（可点「用浏览器查看」确认页面状态或稍后重试）");
@@ -1261,17 +1275,6 @@ class CopyMangaSource extends ComicSource {
         throw new Error("本章图片未加载完整（已获取 " + urls.length + " / " + expectedTotal + " 页），已拒绝写入缓存，请稍后重试或用浏览器查看");
       }
       return { images: urls };
-    },
-
-    onThumbnailLoad: async (url) => {
-      const origin = this._resolveOrigin();
-      return new ImageLoadingConfig({
-        url: url,
-        headers: {
-          "Referer": origin + "/",
-          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-        },
-      });
     },
 
     onImageLoad: async (url) => {
@@ -1283,15 +1286,16 @@ class CopyMangaSource extends ComicSource {
           "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
         },
       };
-      if (origin !== "https://www.mangacopy.com") {
-        cfg.onLoadFailed = () => new ImageLoadingConfig({
-          url: url,
-          headers: {
-            "Referer": "https://www.mangacopy.com/",
-            "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-          },
-        });
-      }
+      const fallbackOrigin = origin !== "https://www.2026copy.com"
+        ? "https://www.2026copy.com"
+        : "https://www.mangacopy.com";
+      cfg.onLoadFailed = () => new ImageLoadingConfig({
+        url: url,
+        headers: {
+          "Referer": fallbackOrigin + "/",
+          "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        },
+      });
       return new ImageLoadingConfig(cfg);
     },
   };
