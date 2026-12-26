@@ -1,7 +1,7 @@
 // Komiic V2 Gamanga 原生完全版插件
 // 设计约束：
 // 1. 全部数据走站点 GraphQL 接口 POST {origin}/api/query，默认域名 komiic.cc（旧 komiic.com 已停用）。
-// 2. 登录页固定 /login（详情页弹窗登录存在站点侧异常），Browser.getCookies 严格传入纯主机名。
+// 2. 登录页固定 /login（详情页弹窗登录存在站点侧异常），保持 requiresBrowser=false，由宿主自动隔离回灌 Cookie。
 // 3. 服务端章节列表乱序且同时包含「话（chapter）」与「卷（book）」两套纯数字编号，
 //    必须按 type 分组（单行本 → 连载 → 番外 → 其他）并在组内按浮点 serial 升序重排。
 // 4. 图片防盗链必须携带 X-Image-Ticket（票据约 10 分钟过期，本地缓存 8 分钟、上限 24 章），
@@ -11,7 +11,7 @@
 class KomiicSource extends ComicSource {
   name = "G-Komiic";
   key = "g-komiic";
-  version = "2.0.0";
+  version = "2.1.0";
   minAppVersion = "1.0.0";
   url = "https://komiic.cc";
 
@@ -117,8 +117,6 @@ class KomiicSource extends ComicSource {
     "query($c:ID!){imageTicketsByChapterId(chapterId:$c){kid url ticket width height}}";
 
   static _IMAGE_LIMIT_QUERY = "query{getImageLimit{limit usage}}";
-
-  static _AUTH_COOKIE_HINT_RE = /token|session|auth|jwt|sid|user|login/i;
 
   static _CATEGORIES = [
     { value: "1", label: "愛情" },
@@ -333,11 +331,14 @@ class KomiicSource extends ComicSource {
       const headers = item.ticket
         ? { "X-Image-Ticket": item.ticket, Referer: referer }
         : { Referer: referer };
-      return {
+      const out = {
         url: item.url,
         referer: referer,
         headers: headers,
       };
+      if (item.width > 0) out.width = item.width;
+      if (item.height > 0) out.height = item.height;
+      return out;
     });
   }
 
@@ -544,7 +545,11 @@ class KomiicSource extends ComicSource {
         const url = item && typeof item.url === "string" ? item.url.trim() : "";
         if (!/^https?:\/\//i.test(url)) continue;
         const ticket = item && typeof item.ticket === "string" ? item.ticket.trim() : "";
-        entries.push({ url: url, ticket: ticket });
+        const w = Number(item && item.width);
+        const h = Number(item && item.height);
+        const width = Number.isFinite(w) && w > 0 ? Math.round(w) : 0;
+        const height = Number.isFinite(h) && h > 0 ? Math.round(h) : 0;
+        entries.push({ url: url, ticket: ticket, width: width, height: height });
         this._cacheUrlTicket(url, ticket);
       }
       if (entries.length === 0) {

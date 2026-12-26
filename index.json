@@ -20,10 +20,10 @@
   {
     "key": "g-komiic",
     "name": "G-Komiic",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "fileName": "scripts/g-komiic.js",
     "description": "Komiic V2 Gamanga 原生完全版插件",
-    "sha256": "6b9a0322745cc2d9208918fca59f3ffd07a3ddfb0d429deb5ae596748e208c2e",
+    "sha256": "333458ba266ca15d7ad49381bf48f7dac97687711cdb6fbc4d3e7e6b63a77c0d",
     "updatedAt": "2026-12-27"
   },
   {

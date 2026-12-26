@@ -24,7 +24,7 @@ gamanga-plugins/
 | --- | --- | --- | --- |
 | `g-copymanga` | **G-拷贝漫画** | `4.1.0` | 纯浏览器防风控单一会话；默认域名已更新至 `copy5000.com`；放宽静态封面 CDN 并发并移除 `onThumbnailLoad` 消除发现页封面排队；Bento 三页签发现页、网页登录闭环、`forceRefresh` 缓存穿透、卷/话/番外智能重排、Web Crypto 解密递归收图与少页截断检测 |
 | `g-goda` | **G-Goda漫画** | `2.0.0` | 发现/搜索/详情/章节列表走高速 HTTP（多镜像连接失败自动回退且 Referer 动态跟随），仅章节取图调用受控隐藏浏览器解密 `#chapcontent`；路径式搜索 `/s/{kw}`、小数 `order` 排序保护、可配置 API 与双线路图床域名 |
-| `g-komiic` | **G-Komiic** | `2.0.0` | 原生 GraphQL 客户端（默认 `komiic.cc`）；热门/最近更新/20 类分类浏览发现页、标准网页登录闭环（`/login`）、配额查询动作按钮、话/卷/番外分组排序（修复服务端乱序与混排）、整章票据缓存（8 分钟 LRU）与单页 `X-Image-Ticket` 透传 |
+| `g-komiic` | **G-Komiic** | `2.1.0` | 原生 GraphQL 客户端（默认 `komiic.cc`）；热门/最近更新/20 类分类浏览发现页、`/login` 网页登录闭环、配额查询动作按钮、话/卷/番外分组排序（修复服务端乱序与混排）、整章票据缓存（8 分钟 LRU）、单页 `X-Image-Ticket` 与原生宽高 `width`/`height` 透传 |
 | `g-mangabz` | **G-MangaBZ** | `2.0.0` | 纯高速 HTTP + 安全 Dean Edwards Packer 解包（零 `eval`）；人气/更新/题材筛选发现页、按 `mh-item` 块解析防丢标题、章节按 `cid` 去重翻转正序、并发批次探测 + 末页夹取判定 + 中段缺失页补查、强制图片 `Referer` 防 403 |
 
 ## 本地开发与热调试流程
