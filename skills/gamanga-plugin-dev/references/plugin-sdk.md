@@ -186,8 +186,8 @@ comic = {
     onLoadFailed: () => new ImageLoadingConfig({ url, headers: { Referer: "https://backup.example.com/" } }),
     // 可选：二进制响应解密
     // onResponse: async (arrayBuffer) => arrayBuffer,
-    // 可选：分片图还原（见 VirtualImage）
-    // modifyImage: (image) => image,
+    // 可选：分片图还原（宿主仅在字符串脚本形态下注入 Image，请返回定义 function modifyImage(image) 的字符串）
+    // modifyImage: "function modifyImage(image) { return image; }",
   }),
 };
 ```

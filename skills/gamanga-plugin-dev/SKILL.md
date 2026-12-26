@@ -63,6 +63,7 @@ metadata:
   - `Browser.eval(url, jsExpr, options)` 的 `jsExpr` 在 Chromium 内执行，**严禁**引用外层闭包变量；动态参数一律用 `JSON.stringify(val)` 注入，脚本主体尽量使用 ES5/ES2017 基础语法。
   - `Browser.getCookies(domain, options)` 传入**纯主机名**（不带协议与路径），返回 `{ [name]: value }` 对象。
 - **隔离持久化**：使用 `this.loadData` / `this.saveData` / `this.deleteData` 保存插件数据；禁止读写 `__gamanga_` 保留前缀键。
+- **`modifyImage` 必须为字符串脚本**：宿主仅在 `ImageLoadingConfig.modifyImage` 为字符串（定义 `function modifyImage(image) { ... }`）时注入 `Image`（`VirtualImage`）工具类；传函数回调会因缺少全局 `Image` 而抛 `ReferenceError`。
 
 ### 5. 本地静态验收与子选项差异验真
 

@@ -12,7 +12,7 @@
 class CopyMangaSource extends ComicSource {
   name = "G-拷贝漫画";
   key = "g-copymanga";
-  version = "4.2.0";
+  version = "4.3.0";
   minAppVersion = "1.0.0";
   url = "https://www.copy5000.com";
 
@@ -345,6 +345,32 @@ class CopyMangaSource extends ComicSource {
         return out;
       }
       function gaHasNextPage() {
+        var pageAll = document.querySelector("ul.page-all");
+        if (pageAll) {
+          var activeItem = pageAll.querySelector("li.page-all-item.active");
+          if (activeItem) {
+            var nextEl = activeItem.nextElementSibling;
+            while (nextEl) {
+              if ((nextEl.className || "").indexOf("page-all-item") >= 0) return true;
+              nextEl = nextEl.nextElementSibling;
+            }
+          }
+          var nextLi = pageAll.querySelector("li.next");
+          if (nextLi && !/disabled/i.test(nextLi.className || "")) {
+            var nextA = nextLi.querySelector("a");
+            var href = nextA ? (nextA.getAttribute("href") || "") : "";
+            var offM = /[?&]offset=(\d+)/.exec(href);
+            if (offM) {
+              var curM = /[?&]offset=(\d+)/.exec(location.search || "");
+              var curOff = curM ? parseInt(curM[1], 10) : 0;
+              if (parseInt(offM[1], 10) > curOff) return true;
+            } else if (nextA && activeItem) {
+              var allItems = pageAll.querySelectorAll("li.page-all-item");
+              if (allItems.length > 0 && allItems[allItems.length - 1] !== activeItem) return true;
+            }
+          }
+          return false;
+        }
         var links = document.querySelectorAll('a[rel="next"],.page-item:not(.disabled) a,.pagination a');
         for (var i = 0; i < links.length; i++) {
           var txt = gaTextOf(links[i]).toLowerCase();
