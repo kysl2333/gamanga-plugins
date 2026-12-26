@@ -1,0 +1,11 @@
+[
+  {
+    "key": "copymanga",
+    "name": "拷贝漫画",
+    "version": "4.0.0",
+    "fileName": "scripts/copymanga.js",
+    "description": "拷贝漫画（CopyManga）V4 Gamanga 原生完全版插件",
+    "sha256": "b8cdd4e4e1743d2dc0e2d58037d5090611837cdc4cc56cd6e64d82d458cad303",
+    "updatedAt": "2026-12-27"
+  }
+]
