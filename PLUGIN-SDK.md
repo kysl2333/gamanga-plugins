@@ -193,7 +193,7 @@ comic = {
 ```
 
 > **封面加载性能提示**：如果封面图只需要附加 `Referer: <origin>/`（无需动态改写 URL 或响应体解密），**不要**定义 `onThumbnailLoad`，直接设置 `capabilities.coverRefererRequired = true`。宿主会在 `CoverCache` 中零开销直接附带 `Referer`，避免发现列表几十张封面排队占用 QuickJS 单线程互斥锁。  
-> **单页图片头透传**：`loadEp` 的 `images` 数组除纯 URL 字符串外，还支持 `{ url, referer, headers }` 对象形态（如 `X-Image-Ticket` 或章节级 `Referer`），宿主会直接采纳并在 `onImageLoad` 阶段合并。  
+> **单页图片头与原生宽高透传**：`loadEp` 的 `images` 数组除纯 URL 字符串外，还支持 `{ url, width, height, referer, headers }` 对象形态（如动态签名头或章节级 `Referer`），宿主会直接采纳并在 `onImageLoad` 阶段合并。当目标站点 API 已返回图片原始像素尺寸时，建议透传正整数 `width` 与 `height`（宿主对 `1..65536` 做成对校验，无效值成对置 `0`），可让条漫首帧精准占位并消除滚动跳动。  
 > **章节排序提示**：宿主不会替你猜测乱序站点（例如「最新话置顶 + 其余正序」）。如果站点返回顺序混乱，应在插件 `loadInfo` 内按卷/话/番外与数字编号排好再返回。
 
 ---
