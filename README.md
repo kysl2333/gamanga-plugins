@@ -21,6 +21,19 @@ https://raw.githubusercontent.com/kysl2333/gamanga-plugins/main/index.json
 https://cdn.jsdelivr.net/gh/kysl2333/gamanga-plugins@main/index.json
 ```
 
+## 其他兼容社区仓库参考
+
+以下仓库由独立第三方社区维护，与本仓库及 Gamanga 主程序无隶属关系；其脚本可用性、更新频率与内容合规性由对应维护者与使用者自行承担。
+
+- **[Souitou-iop/venerax-configs-enhanced](https://github.com/Souitou-iop/venerax-configs-enhanced)**（第三方社区维护，更新频率较高）：
+  ```text
+  https://raw.githubusercontent.com/Souitou-iop/venerax-configs-enhanced/main/index.json
+  ```
+  jsDelivr 镜像：
+  ```text
+  https://cdn.jsdelivr.net/gh/Souitou-iop/venerax-configs-enhanced@main/index.json
+  ```
+
 ## 当前插件列表
 
 | 插件 ID（`key`） | 展示名 | 版本 | 支持能力 |
