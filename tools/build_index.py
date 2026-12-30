@@ -52,6 +52,19 @@ def _sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
+
+FORM_META = {
+    "g-copymanga": ("漫画", ["CN"], False, True, False),
+    "g-goda": ("漫画", ["CN"], False, True, False),
+    "g-hitomi": ("图库", ["多语言"], True, False, False),
+    "g-jmcomic": ("漫画", ["CN"], True, False, False),
+    "g-komiic": ("漫画", ["TW"], False, False, False),
+    "g-mangabz": ("漫画", ["CN"], False, False, False),
+    "g-mangadex": ("漫画", ["多语言"], False, False, False),
+    "g-nhentai": ("图库", ["多语言"], True, False, False),
+    "g-wnacg": ("图库", ["CN"], True, False, False),
+}
+
 def _load_existing_descriptions() -> dict:
     if not os.path.isfile(INDEX_PATH):
         return {}
@@ -123,6 +136,12 @@ def scan_plugins() -> tuple[list[dict], list[str]]:
                 "fileName": rel_path,
                 "description": desc,
                 "sha256": _sha256_file(full_path),
+                "dedicated": True,
+                "category": FORM_META.get(key, ("漫画", ["CN"], False, False, False))[0],
+                "languages": FORM_META.get(key, ("漫画", ["CN"], False, False, False))[1],
+                "nsfw": FORM_META.get(key, ("漫画", ["CN"], False, False, False))[2],
+                "requiresBrowser": FORM_META.get(key, ("漫画", ["CN"], False, False, False))[3],
+                "requiresLogin": FORM_META.get(key, ("漫画", ["CN"], False, False, False))[4],
                 "updatedAt": updated_at,
             }
         )

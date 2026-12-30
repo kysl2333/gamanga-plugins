@@ -6,6 +6,14 @@
     "fileName": "scripts/g-copymanga.js",
     "description": "拷贝漫画（CopyManga）Gamanga 原生完全版插件",
     "sha256": "3d5c8268f140c3484b3f2c8f2b4a526aeb2be029b56636b4ba0c4c44006be436",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "CN"
+    ],
+    "nsfw": false,
+    "requiresBrowser": true,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -15,6 +23,14 @@
     "fileName": "scripts/g-goda.js",
     "description": "Goda 漫画（包子系）V2 Gamanga 原生完全版插件",
     "sha256": "b207dd89ce264a92a42656e0a54d31010c126a59a4d4a5a710521086348292c1",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "CN"
+    ],
+    "nsfw": false,
+    "requiresBrowser": true,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -24,6 +40,14 @@
     "fileName": "scripts/g-hitomi.js",
     "description": "Hitomi Gamanga 原生完全版插件",
     "sha256": "8fcf59b4c09686e036ac76ef034fe66423b96e5633bb51c548bf84a3922d47f0",
+    "dedicated": true,
+    "category": "图库",
+    "languages": [
+      "多语言"
+    ],
+    "nsfw": true,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -33,6 +57,14 @@
     "fileName": "scripts/g-jmcomic.js",
     "description": "禁漫天堂（JMComic）Gamanga 原生完全版插件",
     "sha256": "b1eb6e04d9f43222e16932bbbac18cda93016afb9de1284c20677266de15f614",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "CN"
+    ],
+    "nsfw": true,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -42,6 +74,14 @@
     "fileName": "scripts/g-komiic.js",
     "description": "Komiic V2 Gamanga 原生完全版插件",
     "sha256": "1572da917eb60c6ea7eb5245f656358a18609020e5149ed170ab0052b644594d",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "TW"
+    ],
+    "nsfw": false,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -51,7 +91,32 @@
     "fileName": "scripts/g-mangabz.js",
     "description": "MangaBZ V2 Gamanga 原生完全版插件",
     "sha256": "1cf25843dba5c6d5d5e5e2a3cc16034455dec73252994ac27e8da5e837a605d7",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "CN"
+    ],
+    "nsfw": false,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
+  },
+  {
+    "key": "g-mangadex",
+    "name": "G-MangaDex",
+    "version": "1.0.0",
+    "fileName": "scripts/g-mangadex.js",
+    "description": "MangaDex（官方 API v5）Gamanga 原生完全版插件",
+    "sha256": "24559a980e05b20a392671f32c0425f5af7c8aaa2b6add36a4648c28fdd73beb",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "多语言"
+    ],
+    "nsfw": false,
+    "requiresBrowser": false,
+    "requiresLogin": false,
+    "updatedAt": "2026-12-30"
   },
   {
     "key": "g-nhentai",
@@ -60,6 +125,14 @@
     "fileName": "scripts/g-nhentai.js",
     "description": "nhentai Gamanga 原生完全版插件",
     "sha256": "ddd40e8acf2315a43cee7048af7589555ecb45a514303df631ae552022367840",
+    "dedicated": true,
+    "category": "图库",
+    "languages": [
+      "多语言"
+    ],
+    "nsfw": true,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   },
   {
@@ -69,6 +142,14 @@
     "fileName": "scripts/g-wnacg.js",
     "description": "紳士漫畫（WNACG）Gamanga 原生完全版插件",
     "sha256": "10ad7d7479aff28a78eb2cb176b70d1e85dd0728cc6e3c86f614231fad568aba",
+    "dedicated": true,
+    "category": "图库",
+    "languages": [
+      "CN"
+    ],
+    "nsfw": true,
+    "requiresBrowser": false,
+    "requiresLogin": false,
     "updatedAt": "2026-12-27"
   }
 ]
