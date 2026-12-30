@@ -107,7 +107,7 @@
     "version": "1.1.0",
     "fileName": "scripts/g-mangadex.js",
     "description": "MangaDex（官方 API v5）Gamanga 原生插件",
-    "sha256": "41de922496fb5d50a66c896b6caeda39fdf09419a2053f706c6538859db39908",
+    "sha256": "381cee7ba0fd2c4a433e92a221515ca7c994a765ab17642859708747cc1ef988",
     "dedicated": true,
     "category": "漫画",
     "languages": [

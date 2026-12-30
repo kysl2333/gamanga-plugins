@@ -231,7 +231,7 @@ comic = {
 2. **禁止在 `Browser.eval` 字符串里引用外层 JS 变量**：页面脚本在 Chromium 里执行，动态参数一律用 `JSON.stringify(val)` 注入，脚本主体尽量使用 ES5/ES2017 基础语法。
 3. **禁止绕过反机器人验证码 / CAPTCHA**：检测到限制页立即调用 `Guard.report(...)` 并抛可读中文错误，提示用户在可见浏览器确认。
 4. **不要在插件里硬编码个人账号、Cookie 或本地绝对路径**。
-5. **仓库提交前务必运行 `python -B tools/build_index.py --check`**，确保 `index.json` 的 `version` 与 `sha256` 同步。
+5. **脚本必须使用 UTF-8 + `LF`（`\n`）换行符，仓库提交前务必运行 `python -B tools/build_index.py` 与 `--check`**，避免本地 Windows `CRLF` 与 GitHub `.gitattributes` 归一化后的 `LF` 不一致导致用户安装时报 `SHA-256 校验失败`。
 6. **实证式页面与筛选器映射（严禁盲猜）**：
    - HTML 站点须实读筛选区 `<a href>` / `<select>` / `<form>` 确认真实参数名与合法值；提取列表必须限定在**主列表专属容器**内，严禁对整个 `document` 扫链接（避免轮播/侧栏推荐覆盖真实筛选结果）。
    - GraphQL / JSON API 站点须核实真实 Schema（含 Non-Null `!` 约束与实际生效枚举），不得凭猜测声明类型或选项。

@@ -83,6 +83,8 @@ python -B tools/build_index.py
 python -B tools/build_index.py --check
 ```
 
+> **换行符硬约束（防 `SHA-256 校验失败`）**：所有 `scripts/*.js` 必须使用 UTF-8 + `LF`（`\n`）换行符（`.gitattributes` 会在推送 GitHub 时将脚本归一化为 `LF`；若本地为 `CRLF` 会导致 `index.json` 哈希与 `raw.githubusercontent.com` 实际字节不匹配）。`tools/build_index.py` 构建时会自动将 `CRLF` 归一化为 `LF`，`--check` 会直接拦截残留 `CRLF`。
+
 **子选项差异验真（必做，防摆设选项）**：
 - 对每个带 `filters` 的 Tab，至少抽测 2 个不同选项值（如不同排序/地区/状态/题材/周期），确认请求无报错且返回作品的前几项**真实不同**。
 - 若服务端忽略某参数或某枚举值静默回退到默认结果，必须删除该选项或替换为真正生效的参数。
@@ -111,5 +113,6 @@ python -B tools/build_index.py --check
 | `Browser.eval` 报变量未定义 | 在脚本字符串里直接引用了外层 JS 变量；改用 `JSON.stringify(...)` 拼接 |
 | `Browser.getCookies` 返回空对象 | 误传了完整 `https://...` URL；改为纯主机名 |
 | 仓库检测不到更新 | 忘记递增 `version` 或未重新运行 `tools/build_index.py` 更新 `index.json` 的 `sha256` |
+| 安装时报插件脚本 `SHA-256 校验失败` | 本地脚本为 Windows `CRLF` 换行，推上 GitHub 后被 `.gitattributes` 转为 `LF` 导致哈希不匹配；统一转为 `LF` 并重跑 `python -B tools/build_index.py`（已内置自动归一化与 `--check` 拦截） |
 | 章节混排或倒序 | 站点返回乱序；在 `loadInfo` 内按 `group` 和数字序号自行排序 |
 | 单话被宿主误分到「卷」 | 章节名误拼接了 `Vol.N` / `第N卷` 前缀（如 `Vol.1 Ch.1`）；单话只保留 `第N话`/`Ch.N`，纯单行本才用卷前缀 |

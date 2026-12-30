@@ -6,6 +6,7 @@ import datetime
 import hashlib
 import json
 import os
+import pathlib
 import re
 import sys
 
@@ -81,7 +82,7 @@ def _load_existing_descriptions() -> dict:
     return out
 
 
-def scan_plugins() -> tuple[list[dict], list[str]]:
+def scan_plugins(normalize_lf: bool = False) -> tuple[list[dict], list[str]]:
     errors: list[str] = []
     entries: list[dict] = []
     seen_keys: set[str] = set()
@@ -96,8 +97,20 @@ def scan_plugins() -> tuple[list[dict], list[str]]:
         full_path = os.path.join(SCRIPTS_DIR, name)
         rel_path = f"scripts/{name}"
         try:
-            with open(full_path, "r", encoding="utf-8") as fh:
-                content = fh.read()
+            raw_bytes = pathlib.Path(full_path).read_bytes()
+        except OSError as exc:
+            errors.append(f"{rel_path}: failed to read ({exc})")
+            continue
+        if b"\r" in raw_bytes:
+            if normalize_lf:
+                raw_bytes = raw_bytes.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+                pathlib.Path(full_path).write_bytes(raw_bytes)
+                print(f"[FIX] Normalized CRLF -> LF: {rel_path}")
+            else:
+                errors.append(f"{rel_path}: contains CRLF/CR; must use LF to match GitHub raw sha256")
+                continue
+        try:
+            content = raw_bytes.decode("utf-8")
         except UnicodeDecodeError as exc:
             errors.append(f"{rel_path}: invalid UTF-8 ({exc})")
             continue
@@ -196,7 +209,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="Validate scripts and index.json without writing")
     args = parser.parse_args()
 
-    entries, errors = scan_plugins()
+    entries, errors = scan_plugins(normalize_lf=not args.check)
     if errors:
         for err in errors:
             print(f"[ERROR] {err}", file=sys.stderr)
