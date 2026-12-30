@@ -11,7 +11,7 @@
 class GMangaDex extends ComicSource {
   name = "G-MangaDex"
   key = "g-mangadex"
-  version = "1.1.1"
+  version = "1.1.2"
   minAppVersion = "1.0.0"
   url = "https://mangadex.org"
 
@@ -24,6 +24,11 @@ class GMangaDex extends ComicSource {
     browserAllowedDomains: ["mangadex.org"],
     mangaUrlTemplate: "https://mangadex.org/title/{id}",
     searchUrlTemplate: "https://mangadex.org/titles?q={keyword}",
+    rateLimit: {
+      api: { capacity: 4, refillPerSec: 1.5, minJitterMs: 40, maxJitterMs: 120 },
+      cover: { capacity: 3, refillPerSec: 2, minJitterMs: 30, maxJitterMs: 100 },
+      image: { capacity: 6, refillPerSec: 4, minJitterMs: 20, maxJitterMs: 80 },
+    },
   }
 
   settings = {
@@ -63,11 +68,11 @@ class GMangaDex extends ComicSource {
       title: "封面清晰度",
       type: "select",
       options: [
-        { value: "512", text: "中等 512px（推荐）" },
-        { value: "256", text: "轻量 256px" },
+        { value: "256", text: "轻量 256px（推荐，加载快）" },
+        { value: "512", text: "中等 512px" },
         { value: "original", text: "原图" },
       ],
-      default: "512",
+      default: "256",
     },
     contentRatings: {
       title: "内容分级",
@@ -357,7 +362,7 @@ class GMangaDex extends ComicSource {
 
   _buildCoverUrl(mangaId, fileName) {
     if (!mangaId || !fileName) return ""
-    const q = String(this.loadSetting("coverQuality") || "512")
+    const q = String(this.loadSetting("coverQuality") || "256")
     const suffix = q === "original" ? "" : `.${q}.jpg`
     return `https://uploads.mangadex.org/covers/${mangaId}/${fileName}${suffix}`
   }
@@ -451,7 +456,7 @@ class GMangaDex extends ComicSource {
 
   async _queryMangaList(extraParams, page, limit, preferredLang, queryKeyword) {
     const p = Math.max(1, Number(page || 1))
-    const pageSize = Math.min(48, Math.max(1, Number(limit || 24)))
+    const pageSize = Math.min(48, Math.max(1, Number(limit || 18)))
     const offset = (p - 1) * pageSize
     if (offset >= 10000) return { comics: [], hasMore: false, maxPage: Math.floor(10000 / pageSize) }
 
