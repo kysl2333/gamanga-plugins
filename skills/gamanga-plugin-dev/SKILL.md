@@ -58,6 +58,7 @@ metadata:
   - 榜单/分类/筛选/分页只要存在 URL 参数形态，一律直接拼接目标 URL 加载，**避免**先开默认页再盲点 DOM Tab（更快、更稳且不易失效）。
   - 提取封面图时按 `data-src` / `data-original` / `src` 顺序挑选，跳过 `data:`/`blob:`/`javascript:` 与静态占位图路径。
 - **封面性能（关键）**：若封面图仅需附加 `Referer: <origin>/`，直接设置 `capabilities.coverRefererRequired = true`，**不要**定义无意义的 `onThumbnailLoad`，避免列表几十张封面排队占用 QuickJS 单线程锁。
+- **封面防限流（HTTP 429）**：对存在 IP 级突发限流的图床，在 `capabilities.rateLimit.cover` 中显式限速（如 `capacity: 3, refillPerSec: 2, minJitterMs: 30, maxJitterMs: 100`），默认返回轻量缩略图（如 `256px`）并将发现页单页条数控制在 `18~24`；API 侧收到 `429` 时解析 `Retry-After` 并调用 `Guard.report("short", waitSec)`。
 - **单页图片原生尺寸与请求头**：在 `loadEp` 中，若站点 API 已提供图片像素尺寸，返回 `{ url, width, height, referer?, headers? }`（`1..65536` 正整数成对透传），可消除条漫占位跳动。
 - **章节分组与排序**：宿主不会猜测乱序目录；站点返回乱序或混合卷/话/番外时，在 `loadInfo` 内按组与数字顺序排好，返回 `{ id, name, group }` 数组（单话无目录漫画返回 `chapters: null`）。
 - **`Browser.eval` 与 Cookie 契约**：
@@ -117,3 +118,4 @@ python -B tools/build_index.py --check
 | 章节混排或倒序 | 站点返回乱序；在 `loadInfo` 内按 `group` 和数字序号自行排序 |
 | 单话被宿主误分到「卷」 | 章节名误拼接了 `Vol.N` / `第N卷` 前缀（如 `Vol.1 Ch.1`）；单话只保留 `第N话`/`Ch.N`，纯单行本才用卷前缀 |
 | 章节图片全部报 HTTP 403/404 | 图床开启了防盗链（如 MangaDex@Home 无 `Referer` 直接返回 404）；必须在 `comic.onImageLoad` 返回带站点 `Referer` 的 `ImageLoadingConfig`，并实测带/不带 `Referer` 的图片状态码 |
+| 发现页连续下拉几页后封面大面积失败（HTTP 429） | 图床触发 IP 级突发限流；在 `capabilities.rateLimit.cover` 调低并发与速率、列表默认改用轻量缩略图（如 `256px`）并适当降低发现页 `pageSize`（如 `18`） |

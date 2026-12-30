@@ -192,7 +192,9 @@ comic = {
 };
 ```
 
-> **封面加载性能提示**：如果封面图只需要附加 `Referer: <origin>/`（无需动态改写 URL 或响应体解密），**不要**定义 `onThumbnailLoad`，直接设置 `capabilities.coverRefererRequired = true`。宿主会在 `CoverCache` 中零开销直接附带 `Referer`，避免发现列表几十张封面排队占用 QuickJS 单线程互斥锁。  
+> **封面加载性能提示**：如果封面图只需要附加 `Referer: <origin>/`（无需动态改写 URL 或响应体解密），**不要**定义 `onThumbnailLoad`，直接设置 `capabilities.coverRefererRequired = true`。宿主会在 `CoverCache` 中零开销直接附带 `Referer`，避免发现列表几十张封面排队占用 QuickJS 单线程互斥锁。
+>
+> **封面限流与 HTTP 429 避坑**：若封面图床存在严格 IP 级突发限流（如连续下拉发现页返回 `HTTP 429`），应在 `capabilities.rateLimit.cover` 显式调低突发容量与速率（如 `capacity: 3, refillPerSec: 2, minJitterMs: 30, maxJitterMs: 100`），列表优先返回轻量缩略图（如 `256px`）并控制单页条数（如 `18~24`）。宿主已在图片/封面链路内置按域名共享的 `429` 冷却窗口与遵循 `Retry-After` 的单次礼貌退避重试，发现页封面由 `CoverCache` 单次落盘且失败不再二次回落请求。  
 > **单页图片头与原生宽高透传**：`loadEp` 的 `images` 数组除纯 URL 字符串外，还支持 `{ url, width, height, referer, headers }` 对象形态（如动态签名头或章节级 `Referer`），宿主会直接采纳并在 `onImageLoad` 阶段合并。当目标站点 API 已返回图片原始像素尺寸时，建议透传正整数 `width` 与 `height`（宿主对 `1..65536` 做成对校验，无效值成对置 `0`），可让条漫首帧精准占位并消除滚动跳动。  
 > **章节排序提示**：宿主不会替你猜测乱序站点（例如「最新话置顶 + 其余正序」）。如果站点返回顺序混乱，应在插件 `loadInfo` 内按卷/话/番外与数字编号排好再返回。  
 > **话/卷命名提示**：宿主会根据章节名中的单位标识自动区分「话」与「卷」；当单话接口同时返回所属单行本卷号（如 `volume` + `chapter`）时，**不要**在单话名前拼接 `Vol.N` / `第N卷` 前缀（例如 `Vol.1 Ch.1` 会被宿主归类到「卷」），仅对无话号的纯单行本条目使用卷前缀。
