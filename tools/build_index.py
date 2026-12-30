@@ -126,7 +126,7 @@ def scan_plugins() -> tuple[list[dict], list[str]]:
 
         mtime = os.path.getmtime(full_path)
         updated_at = datetime.date.fromtimestamp(mtime).isoformat()
-        desc = existing_desc.get(key) or _extract_description(content)
+        desc = re.sub(r"\s+", " ", re.sub(r"\s*V\d+\s+", " ", (existing_desc.get(key) or _extract_description(content)).replace("Gamanga 原生完全版插件", "Gamanga 原生插件").replace("Gamanga 专用版插件", "Gamanga 原生插件"))).replace("） ", "）").strip()
 
         entries.append(
             {
