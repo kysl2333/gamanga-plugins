@@ -104,10 +104,10 @@
   {
     "key": "g-mangadex",
     "name": "G-MangaDex",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "fileName": "scripts/g-mangadex.js",
     "description": "MangaDex（官方 API v5）Gamanga 原生完全版插件",
-    "sha256": "24559a980e05b20a392671f32c0425f5af7c8aaa2b6add36a4648c28fdd73beb",
+    "sha256": "41de922496fb5d50a66c896b6caeda39fdf09419a2053f706c6538859db39908",
     "dedicated": true,
     "category": "漫画",
     "languages": [

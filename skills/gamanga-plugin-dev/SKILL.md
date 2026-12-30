@@ -51,6 +51,7 @@ metadata:
 ### 4. 核心实现与性能最佳实践
 
 - **原生元信息与可变域名**：填好 `name`、`key`（小写 `[a-z0-9_-]`）、`version`（SemVer 2.0.0）、`minAppVersion` 与真实站点根地址 `url`；所有请求统一经 `this.loadSetting("baseUrl")` 读取用户自定义地址回退至 `this.url`。
+- **专用版命名与仓库 Form 元信息**：本仓库专用版插件统一使用文件名 `scripts/g-<slug>.js`、`key = "g-<slug>"`、`name = "G-XXXX"`（不加 `（专用）` 后缀），并在 `tools/build_index.py` 中维护该源的 Form 标签字段（`dedicated`、`category`、`languages`、`nsfw`、`requiresBrowser`、`requiresLogin`）。
 - **原生发现页与刷新穿透**：优先实现 `discover.tabs`（支持 `featured` / `row` / `grid` 布局与 `filters`）；实现 `comic.loadInfo(id, forceRefresh)` 并在 `forceRefresh === true` 时穿透内存缓存。
 - **容器隔离与 URL 直达优先**：
   - 提取列表或榜单时，必须限定在**主列表专属容器**内查询，**严禁**对整个 `document` 扫链接（避免把轮播 Banner 或侧栏推荐混入或覆盖真实筛选结果）；主列表尚未渲染时返回 `null` 继续轮询，绝不降级全页扫描。
@@ -93,6 +94,14 @@ python -B tools/build_index.py --check
 2. 已通过的静态校验命令结果与仍需真机核验的接口点；
 3. 导入方式：在 Gamanga **「设置 → 扩展 → 插件源 → 从本地文件导入」** 中选择生成的 `.js` 文件，逐项实测发现页、搜索、详情刷新、阅读加载与（如有）账号登录。
 
+### 7. 插件完成后的规范与技能复盘（必做）
+
+每次新建或大幅修改插件完成后，**必须**顺手做一次复盘：
+1. **核对规范覆盖度**：自检本次插件是否充分用到了 `PLUGIN-SDK.md` 的原生能力（`capabilities`、`discover.tabs`、`forceRefresh`、`Guard.report`、避免冗余 `onThumbnailLoad` 等）。
+2. **评估是否更新 `SKILL.md` 与 `PLUGIN-SDK.md`**：
+   - 若本次踩坑或实践产出了一条**跨站点通用、已验证、零风险**的契约或避坑点，才同步补充到 `PLUGIN-SDK.md` 与本 `SKILL.md`；
+   - 单站特有逻辑（如某站独有的字段结构）不强行写进通用规范；不确定是否会引入副作用的优化不做。
+
 ## 常见问题排查速查
 
 | 现象 | 常见原因与修复 |
@@ -103,3 +112,4 @@ python -B tools/build_index.py --check
 | `Browser.getCookies` 返回空对象 | 误传了完整 `https://...` URL；改为纯主机名 |
 | 仓库检测不到更新 | 忘记递增 `version` 或未重新运行 `tools/build_index.py` 更新 `index.json` 的 `sha256` |
 | 章节混排或倒序 | 站点返回乱序；在 `loadInfo` 内按 `group` 和数字序号自行排序 |
+| 单话被宿主误分到「卷」 | 章节名误拼接了 `Vol.N` / `第N卷` 前缀（如 `Vol.1 Ch.1`）；单话只保留 `第N话`/`Ch.N`，纯单行本才用卷前缀 |

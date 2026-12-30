@@ -1,456 +1,635 @@
-// MangaDex（官方 API v5）Gamanga 原生完全版插件
 /**
- * MangaDex 专用插件（Gamanga Native Edition）
- * 基于 MangaDex Official API v5：零浏览器直连、多语言分组归并、Data Saver 省流与限流退避。
+ * G-MangaDex — Gamanga 专用版 MangaDex 在线源插件
+ *
+ * 特性：
+ * - 完整适配 Gamanga 原生 PLUGIN-SDK（capabilities / discover.tabs / forceRefresh / Guard.report）
+ * - 自动根据搜索词语言匹配中文 / 英文 / 日文标题（读取 title + altTitles）
+ * - 章节按语言/国家分组，严格区分「话」与「卷」避免 Vol.N 前缀误判
+ * - 直连 MangaDex API v5 与 MangaDex@Home CDN，无需浏览器过盾
  */
-class MangaDexDedicatedSource extends ComicSource {
-    name = "G-MangaDex";
-    key = "g-mangadex";
-    version = "1.0.0";
-    minAppVersion = "1.0.0";
-    url = "https://mangadex.org";
 
-    apiBase = "https://api.mangadex.org";
-    uploadsBase = "https://uploads.mangadex.org";
-    ua = "Gamanga-MangaDex-Plugin/1.0.0";
+class GMangaDex extends ComicSource {
+  name = "G-MangaDex"
+  key = "g-mangadex"
+  version = "1.1.0"
+  minAppVersion = "1.0.0"
+  url = "https://mangadex.org"
 
-    settings = {
-        chapterLanguages: {
-            title: "章节显示语言",
-            type: "select",
-            options: [
-                { value: "all", text: "全部语言（按国家/语言分组）" },
-                { value: "zh,zh-hk", text: "仅中文（简中 + 繁中）" },
-                { value: "zh", text: "仅简体中文 (CN)" },
-                { value: "zh-hk", text: "仅繁體中文 (TW/HK)" },
-                { value: "en", text: "仅 English (EN)" },
-                { value: "ja", text: "仅 日本語 (JP)" },
-                { value: "zh,zh-hk,en,ja", text: "中 / 英 / 日" },
+  capabilities = {
+    requiresBrowser: false,
+    strictGuard: false,
+    coverRefererRequired: false,
+    downloadSupported: true,
+    matchDomainHints: ["mangadex.org", "api.mangadex.org", "uploads.mangadex.org"],
+    browserAllowedDomains: ["mangadex.org"],
+    mangaUrlTemplate: "https://mangadex.org/title/{id}",
+    searchUrlTemplate: "https://mangadex.org/titles?q={keyword}",
+  }
+
+  settings = {
+    titleLanguage: {
+      title: "默认标题语言",
+      type: "select",
+      options: [
+        { value: "zh", text: "中文优先（搜索时自动跟随输入语言）" },
+        { value: "en", text: "English 优先" },
+        { value: "ja", text: "日本語优先" },
+      ],
+      default: "zh",
+    },
+    chapterLanguages: {
+      title: "章节语言筛选",
+      type: "select",
+      options: [
+        { value: "all", text: "全部语言（按国家/语言自动分组）" },
+        { value: "zh,zh-hk", text: "仅中文（简/繁）" },
+        { value: "zh,zh-hk,en", text: "中文 + 英文" },
+        { value: "zh,zh-hk,en,ja", text: "中 + 英 + 日" },
+        { value: "en", text: "仅英文" },
+        { value: "ja", text: "仅日文" },
+      ],
+      default: "all",
+    },
+    imageQuality: {
+      title: "图片画质",
+      type: "select",
+      options: [
+        { value: "data", text: "原图 (Data)" },
+        { value: "data-saver", text: "省流压缩 (Data-Saver)" },
+      ],
+      default: "data",
+    },
+    coverQuality: {
+      title: "封面清晰度",
+      type: "select",
+      options: [
+        { value: "512", text: "中等 512px（推荐）" },
+        { value: "256", text: "轻量 256px" },
+        { value: "original", text: "原图" },
+      ],
+      default: "512",
+    },
+    contentRatings: {
+      title: "内容分级",
+      type: "select",
+      options: [
+        { value: "safe,suggestive", text: "全年龄 + 轻微擦边 (Safe / Suggestive)" },
+        { value: "safe", text: "仅全年龄 (Safe)" },
+        { value: "safe,suggestive,erotica", text: "含成人向 (Erotica)" },
+        { value: "safe,suggestive,erotica,pornographic", text: "全部 (含 Pornographic)" },
+      ],
+      default: "safe,suggestive",
+    },
+    apiBaseUrl: {
+      title: "API 根地址",
+      type: "input",
+      default: "https://api.mangadex.org",
+    },
+    clearCache: {
+      title: "详情缓存",
+      type: "callback",
+      buttonText: "清理缓存",
+      callback: () => {
+        if (this._infoCache) this._infoCache.clear()
+        if (this._titleLangHint) this._titleLangHint.clear()
+        return "已清理 G-MangaDex 缓存"
+      },
+    },
+  }
+
+  init() {
+    this._infoCache = new Map()
+    this._titleLangHint = new Map()
+    this._langOrder = [
+      "zh", "zh-hk", "en", "ja", "ko",
+      "es", "es-la", "pt-br", "pt", "fr",
+      "de", "ru", "id", "vi", "th",
+      "it", "pl", "tr", "ar", "uk",
+    ]
+    this._langLabel = {
+      "zh": "简体中文 (CN)",
+      "zh-hk": "繁体中文 (TW/HK)",
+      "en": "English (EN)",
+      "ja": "日本語 (JP)",
+      "ko": "한국어 (KR)",
+      "es": "Español (ES)",
+      "es-la": "Español LA (ES-LA)",
+      "pt-br": "Português BR (PT-BR)",
+      "pt": "Português (PT)",
+      "fr": "Français (FR)",
+      "de": "Deutsch (DE)",
+      "ru": "Русский (RU)",
+      "id": "Bahasa Indonesia (ID)",
+      "vi": "Tiếng Việt (VI)",
+      "th": "ภาษาไทย (TH)",
+      "it": "Italiano (IT)",
+      "pl": "Polski (PL)",
+      "tr": "Türkçe (TR)",
+      "ar": "العربية (AR)",
+      "uk": "Українська (UK)",
+    }
+    this._statusLabel = {
+      "ongoing": "连载中",
+      "completed": "已完结",
+      "hiatus": "休刊中",
+      "cancelled": "已取消",
+    }
+  }
+
+  _siteOrigin() {
+    const custom = String(this.loadSetting("baseUrl") || "").trim().replace(/\/+$/, "")
+    return /^https?:\/\//i.test(custom) ? custom : this.url
+  }
+
+  _apiBase() {
+    const custom = String(this.loadSetting("apiBaseUrl") || "").trim().replace(/\/+$/, "")
+    return /^https?:\/\//i.test(custom) ? custom : "https://api.mangadex.org"
+  }
+
+  _getRatings() {
+    const raw = String(this.loadSetting("contentRatings") || "safe,suggestive")
+    return raw.split(",").map(s => s.trim()).filter(Boolean)
+  }
+
+  _getChapterLangs() {
+    const raw = String(this.loadSetting("chapterLanguages") || "all")
+    if (raw === "all") return []
+    return raw.split(",").map(s => s.trim()).filter(Boolean)
+  }
+
+  _detectQueryLang(keyword) {
+    const s = String(keyword || "").trim()
+    if (!s) return null
+    if (/[\u3040-\u30FF]/.test(s)) return "ja"
+    if (/[\u4E00-\u9FFF\u3400-\u4DBF]/.test(s)) return "zh"
+    if (/[A-Za-z]/.test(s)) return "en"
+    return null
+  }
+
+  _rememberTitleLang(mangaId, lang) {
+    if (!mangaId || !lang || !this._titleLangHint) return
+    if (this._titleLangHint.size >= 200) {
+      const oldest = this._titleLangHint.keys().next().value
+      if (oldest !== undefined) this._titleLangHint.delete(oldest)
+    }
+    this._titleLangHint.set(mangaId, lang)
+  }
+
+  _langPriority(preferredLang) {
+    const pref = preferredLang || this.loadSetting("titleLanguage") || "zh"
+    if (pref === "en") return ["en", "ja-ro", "zh", "zh-hk", "ja"]
+    if (pref === "ja") return ["ja", "ja-ro", "zh", "zh-hk", "en"]
+    return ["zh", "zh-hk", "zh-ro", "en", "ja", "ja-ro"]
+  }
+
+  discover = {
+    tabs: [
+      {
+        id: "home",
+        title: "精选推荐",
+        subtitle: "热门关注与最新更新",
+        supportsPagination: false,
+        load: async () => {
+          const [popular, latest, topRated] = await Promise.all([
+            this._queryMangaList({ hasAvailableChapters: "true", "order[followedCount]": "desc" }, 1, 10),
+            this._queryMangaList({ hasAvailableChapters: "true", "order[latestUploadedChapter]": "desc" }, 1, 12),
+            this._queryMangaList({ hasAvailableChapters: "true", "order[rating]": "desc" }, 1, 12),
+          ])
+          return {
+            sections: [
+              { id: "popular", title: "热门关注", layout: "featured", comics: popular.comics },
+              { id: "latest", title: "最新更新", layout: "row", comics: latest.comics },
+              { id: "top_rated", title: "高分口碑", layout: "grid", comics: topRated.comics },
             ],
+            hasMore: false,
+            maxPage: 1,
+          }
+        },
+      },
+      {
+        id: "browse",
+        title: "分类排行",
+        supportsPagination: true,
+        filters: [
+          {
+            key: "sort",
+            label: "排序",
+            default: "followedCount",
+            options: [
+              { value: "followedCount", label: "热门关注" },
+              { value: "latestUploadedChapter", label: "最新更新" },
+              { value: "rating", label: "高分排行" },
+              { value: "createdAt", label: "新收录" },
+            ],
+          },
+          {
+            key: "status",
+            label: "连载状态",
             default: "all",
-        },
-        imageQuality: {
-            title: "阅读/下载画质",
-            type: "select",
             options: [
-                { value: "data", text: "原图无损（Data）" },
-                { value: "data-saver", text: "省流压缩（Data Saver，加载更快）" },
+              { value: "all", label: "全部" },
+              { value: "ongoing", label: "连载中" },
+              { value: "completed", label: "已完结" },
+              { value: "hiatus", label: "休刊中" },
             ],
-            default: "data",
-        },
-        contentRating: {
-            title: "内容分级范围",
-            type: "select",
+          },
+          {
+            key: "demographic",
+            label: "读者群",
+            default: "all",
             options: [
-                { value: "safe,suggestive", text: "常规（Safe + Suggestive）" },
-                { value: "safe", text: "仅全年龄（Safe）" },
-                { value: "safe,suggestive,erotica", text: "包含 Erotica" },
-                { value: "safe,suggestive,erotica,pornographic", text: "全部分级（含 NSFW）" },
+              { value: "all", label: "全部" },
+              { value: "shounen", label: "少年" },
+              { value: "seinen", label: "青年" },
+              { value: "shoujo", label: "少女" },
+              { value: "josei", label: "女性" },
             ],
-            default: "safe,suggestive",
-        },
-        coverSize: {
-            title: "列表封面清晰度",
-            type: "select",
-            options: [
-                { value: "256", text: "极速缩略（256px）" },
-                { value: "512", text: "高清封面（512px）" },
-            ],
-            default: "256",
-        },
-    };
-
-    langLabels = {
-        "zh": "简体中文 (CN)",
-        "zh-hk": "繁體中文 (TW/HK)",
-        "zh-ro": "中文拼音 (ZH-RO)",
-        "en": "English (EN)",
-        "ja": "日本語 (JP)",
-        "ja-ro": "Romaji (JA-RO)",
-        "ko": "한국어 (KR)",
-        "es": "Español (ES)",
-        "es-la": "Español LA (ES-LA)",
-        "fr": "Français (FR)",
-        "de": "Deutsch (DE)",
-        "ru": "Русский (RU)",
-        "pt-br": "Português BR (PT-BR)",
-        "id": "Bahasa Indonesia (ID)",
-        "vi": "Tiếng Việt (VI)",
-        "th": "ภาษาไทย (TH)",
-    };
-
-    langPriority = ["zh", "zh-hk", "en", "ja", "ko"];
-
-    _apiHeaders() {
-        return {
-            "Accept": "application/json",
-            "User-Agent": this.ua,
-        };
-    }
-
-    async _apiGet(path, params) {
-        const base = (this.loadSetting("base_url") || this.apiBase).replace(/\/+$/, "");
-        const query = [];
-        if (params) {
-            for (const [k, v] of Object.entries(params)) {
-                if (v === null || v === undefined || v === "") continue;
-                if (Array.isArray(v)) {
-                    for (const item of v) {
-                        if (item !== null && item !== undefined && item !== "") {
-                            query.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`);
-                        }
-                    }
-                } else {
-                    query.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
-                }
-            }
-        }
-        const url = query.length > 0 ? `${base}${path}?${query.join("&")}` : `${base}${path}`;
-
-        // 遇到 429 限流时最多退避重试 2 次
-        for (let attempt = 0; attempt < 3; attempt++) {
-            const res = await Network.get(url, this._apiHeaders());
-            if (res.status === 429 && attempt < 2) {
-                const retryAfter = parseInt((res.headers && (res.headers["retry-after"] || res.headers["Retry-After"])) || "1", 10);
-                const waitMs = Math.min(Math.max(isNaN(retryAfter) ? 1000 : retryAfter * 1000, 800), 4000);
-                await new Promise((r) => setTimeout(r, waitMs));
-                continue;
-            }
-            if (res.status < 200 || res.status >= 300) {
-                throw new Error(`MangaDex API 请求失败（HTTP ${res.status}）`);
-            }
-            return JSON.parse(res.body);
-        }
-        throw new Error("MangaDex API 触发限流，请稍后重试");
-    }
-
-    _ratings() {
-        const raw = this.loadSetting("contentRating") || "safe,suggestive";
-        return raw.split(",").map((s) => s.trim()).filter(Boolean);
-    }
-
-    _pickLocalized(obj, fallback = "") {
-        if (!obj || typeof obj !== "object") return fallback;
-        for (const key of ["zh", "zh-hk", "en", "ja-ro", "ja"]) {
-            if (obj[key] && String(obj[key]).trim()) return String(obj[key]).trim();
-        }
-        const first = Object.values(obj).find((v) => v && String(v).trim());
-        return first ? String(first).trim() : fallback;
-    }
-
-    _coverUrl(manga, preferSize) {
-        const rel = (manga.relationships || []).find((r) => r.type === "cover_art" && r.attributes && r.attributes.fileName);
-        if (!rel) return "";
-        const size = preferSize || (this.loadSetting("coverSize") || "256");
-        const suffix = size === "512" ? ".512.jpg" : ".256.jpg";
-        return `${this.uploadsBase}/covers/${manga.id}/${rel.attributes.fileName}${suffix}`;
-    }
-
-    _toComic(manga) {
-        const attr = manga.attributes || {};
-        const title = this._pickLocalized(attr.title, manga.id);
-        const authors = (manga.relationships || [])
-            .filter((r) => (r.type === "author" || r.type === "artist") && r.attributes && r.attributes.name)
-            .map((r) => r.attributes.name);
-        const tags = (attr.tags || [])
-            .map((t) => this._pickLocalized(t.attributes && t.attributes.name))
-            .filter(Boolean)
-            .slice(0, 6);
-        const statusMap = { ongoing: "连载中", completed: "已完结", hiatus: "休刊", cancelled: "已取消" };
-        const status = statusMap[attr.status] || attr.status || "";
-        return new Comic({
-            id: manga.id,
-            title,
-            subTitle: authors[0] || status,
-            cover: this._coverUrl(manga),
-            tags,
-            description: this._pickLocalized(attr.description, ""),
-        });
-    }
-
-    explore = [
-        {
-            title: "热门排行",
-            type: "multiPageComicList",
-            load: async (page) => {
-                const limit = 24;
-                const offset = Math.max(0, (page - 1) * limit);
-                const data = await this._apiGet("/manga", {
-                    limit,
-                    offset,
-                    "includes[]": ["cover_art", "author"],
-                    "contentRating[]": this._ratings(),
-                    "order[followedCount]": "desc",
-                    hasAvailableChapters: "true",
-                });
-                const comics = (data.data || []).map((m) => this._toComic(m));
-                const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-                return { comics, maxPage };
-            },
-        },
-        {
-            title: "最近更新",
-            type: "multiPageComicList",
-            load: async (page) => {
-                const limit = 24;
-                const offset = Math.max(0, (page - 1) * limit);
-                const data = await this._apiGet("/manga", {
-                    limit,
-                    offset,
-                    "includes[]": ["cover_art", "author"],
-                    "contentRating[]": this._ratings(),
-                    "order[latestUploadedChapter]": "desc",
-                    hasAvailableChapters: "true",
-                });
-                const comics = (data.data || []).map((m) => this._toComic(m));
-                const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-                return { comics, maxPage };
-            },
-        },
-        {
-            title: "高分佳作",
-            type: "multiPageComicList",
-            load: async (page) => {
-                const limit = 24;
-                const offset = Math.max(0, (page - 1) * limit);
-                const data = await this._apiGet("/manga", {
-                    limit,
-                    offset,
-                    "includes[]": ["cover_art", "author"],
-                    "contentRating[]": this._ratings(),
-                    "order[rating]": "desc",
-                    hasAvailableChapters: "true",
-                });
-                const comics = (data.data || []).map((m) => this._toComic(m));
-                const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-                return { comics, maxPage };
-            },
-        },
-        {
-            title: "中文热门",
-            type: "multiPageComicList",
-            load: async (page) => {
-                const limit = 24;
-                const offset = Math.max(0, (page - 1) * limit);
-                const data = await this._apiGet("/manga", {
-                    limit,
-                    offset,
-                    "includes[]": ["cover_art", "author"],
-                    "contentRating[]": this._ratings(),
-                    "availableTranslatedLanguage[]": ["zh", "zh-hk"],
-                    "order[followedCount]": "desc",
-                });
-                const comics = (data.data || []).map((m) => this._toComic(m));
-                const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-                return { comics, maxPage };
-            },
-        },
-    ];
-
-    category = {
-        title: "受众与原作语言",
-        parts: [
-            {
-                name: "受众分类",
-                type: "fixed",
-                categories: ["少年 (Shounen)", "青年 (Seinen)", "少女 (Shoujo)", "女性 (Josei)", "日漫 (JP)", "韩漫 (KR)", "国漫 (CN)"],
-                itemType: "category",
-                categoryParams: ["demo:shounen", "demo:seinen", "demo:shoujo", "demo:josei", "orig:ja", "orig:ko", "orig:zh"],
-            },
+          },
         ],
-    };
-
-    categoryComics = {
-        load: async (category, param, options, page) => {
-            const limit = 24;
-            const offset = Math.max(0, (page - 1) * limit);
-            const params = {
-                limit,
-                offset,
-                "includes[]": ["cover_art", "author"],
-                "contentRating[]": this._ratings(),
-                "order[followedCount]": options && options[0] === "latest" ? undefined : "desc",
-                "order[latestUploadedChapter]": options && options[0] === "latest" ? "desc" : undefined,
-                hasAvailableChapters: "true",
-            };
-            if (param && param.startsWith("demo:")) {
-                params["publicationDemographic[]"] = [param.slice(5)];
-            } else if (param && param.startsWith("orig:")) {
-                params["originalLanguage[]"] = [param.slice(5)];
-            }
-            const data = await this._apiGet("/manga", params);
-            const comics = (data.data || []).map((m) => this._toComic(m));
-            const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-            return { comics, maxPage };
+        load: async (page, filters) => {
+          const f = filters || {}
+          const sortKey = f.sort || "followedCount"
+          const params = { hasAvailableChapters: "true" }
+          params[`order[${sortKey}]`] = "desc"
+          if (f.status && f.status !== "all") params["status[]"] = [f.status]
+          if (f.demographic && f.demographic !== "all") params["publicationDemographic[]"] = [f.demographic]
+          return this._queryMangaList(params, page, 24)
         },
-        optionList: [
-            {
-                options: ["popular-按人气", "latest-按更新"],
-            },
+      },
+    ],
+  }
+
+  search = {
+    optionList: [
+      {
+        label: "排序",
+        type: "select",
+        options: [
+          "relevance-相关度",
+          "followedCount-热门关注",
+          "latestUploadedChapter-最新更新",
+          "rating-高分排行",
+          "createdAt-最新收录",
         ],
-    };
-
-    search = {
-        load: async (keyword, options, page) => {
-            const limit = 24;
-            const offset = Math.max(0, (page - 1) * limit);
-            const params = {
-                title: keyword,
-                limit,
-                offset,
-                "includes[]": ["cover_art", "author"],
-                "contentRating[]": this._ratings(),
-                "order[relevance]": "desc",
-            };
-            if (options && options[0] && options[0] !== "all") {
-                params["availableTranslatedLanguage[]"] = options[0].split(",");
-            }
-            const data = await this._apiGet("/manga", params);
-            const comics = (data.data || []).map((m) => this._toComic(m));
-            const maxPage = Math.min(Math.ceil((data.total || 0) / limit) || 1, 100);
-            return { comics, maxPage };
-        },
-        optionList: [
-            {
-                label: "译文语言",
-                options: ["all-全部语言", "zh,zh-hk-仅中文", "en-仅英文", "ja-仅日文"],
-            },
+        default: "relevance",
+      },
+      {
+        label: "状态",
+        type: "select",
+        options: [
+          "all-全部",
+          "ongoing-连载中",
+          "completed-已完结",
+          "hiatus-休刊中",
+          "cancelled-已取消",
         ],
-    };
+        default: "all",
+      },
+    ],
+    load: async (keyword, options, page) => {
+      const kw = String(keyword || "").trim()
+      const sortKey = (options && options[0]) || "relevance"
+      const statusVal = (options && options[1]) || "all"
+      const params = {}
+      if (kw) params.title = kw
+      params[`order[${sortKey}]`] = "desc"
+      if (statusVal && statusVal !== "all") params["status[]"] = [statusVal]
+      const queryLang = this._detectQueryLang(kw)
+      return this._queryMangaList(params, page, 24, queryLang, kw)
+    },
+  }
 
-    comic = {
-        loadInfo: async (id) => {
-            const detailRes = await this._apiGet(`/manga/${encodeURIComponent(id)}`, {
-                "includes[]": ["cover_art", "author", "artist"],
-            });
-            const manga = detailRes.data;
-            const attr = manga.attributes || {};
-            const title = this._pickLocalized(attr.title, id);
-            const cover = this._coverUrl(manga, "512");
-            const authors = (manga.relationships || [])
-                .filter((r) => r.type === "author" && r.attributes && r.attributes.name)
-                .map((r) => r.attributes.name);
-            const artists = (manga.relationships || [])
-                .filter((r) => r.type === "artist" && r.attributes && r.attributes.name)
-                .map((r) => r.attributes.name);
-            const tagNames = (attr.tags || [])
-                .map((t) => this._pickLocalized(t.attributes && t.attributes.name))
-                .filter(Boolean);
+  _collectTitles(attr) {
+    const buckets = {}
+    const pushTitle = (lang, val) => {
+      if (!lang || !val || typeof val !== "string") return
+      const trimmed = val.trim()
+      if (!trimmed) return
+      const k = String(lang).toLowerCase()
+      if (!buckets[k]) buckets[k] = []
+      if (!buckets[k].includes(trimmed)) buckets[k].push(trimmed)
+    }
+    if (attr && attr.title && typeof attr.title === "object") {
+      for (const [k, v] of Object.entries(attr.title)) pushTitle(k, v)
+    }
+    if (attr && Array.isArray(attr.altTitles)) {
+      for (const item of attr.altTitles) {
+        if (!item || typeof item !== "object") continue
+        for (const [k, v] of Object.entries(item)) pushTitle(k, v)
+      }
+    }
+    return buckets
+  }
 
-            // 分页拉取全部章节（最多拉取 2000 话，防止超长连载截断）
-            const langSetting = this.loadSetting("chapterLanguages") || "all";
-            const langFilter = langSetting === "all" ? null : langSetting.split(",").map((s) => s.trim()).filter(Boolean);
-            const allChapters = [];
-            let offset = 0;
-            const pageLimit = 500;
-            for (let page = 0; page < 4; page++) {
-                const feedParams = {
-                    limit: pageLimit,
-                    offset,
-                    "includes[]": ["scanlation_group"],
-                    "contentRating[]": ["safe", "suggestive", "erotica", "pornographic"],
-                    "order[volume]": "asc",
-                    "order[chapter]": "asc",
-                    includeEmptyPages: "0",
-                    includeFuturePublishAt: "0",
-                };
-                if (langFilter && langFilter.length > 0) {
-                    feedParams["translatedLanguage[]"] = langFilter;
-                }
-                const feed = await this._apiGet(`/manga/${encodeURIComponent(id)}/feed`, feedParams);
-                const list = feed.data || [];
-                allChapters.push(...list);
-                offset += list.length;
-                if (list.length < pageLimit || offset >= (feed.total || 0)) break;
-            }
+  _pickMangaTitle(attr, fallback, preferredLang, queryKeyword) {
+    const buckets = this._collectTitles(attr)
+    const order = this._langPriority(preferredLang)
+    const kw = String(queryKeyword || "").trim().toLowerCase()
 
-            // 按语言/国家归并分组：同一语言的所有章节（含多汉化组）归入同一个语言组
-            const byLang = new Map();
-            for (const ch of allChapters) {
-                const ca = ch.attributes || {};
-                // 跳过纯外链无图章节（如官方外跳链接）
-                if (ca.externalUrl && (!ca.pages || ca.pages <= 0)) continue;
-                const lang = (ca.translatedLanguage || "unknown").toLowerCase();
-                if (!byLang.has(lang)) byLang.set(lang, []);
-                byLang.get(lang).push(ch);
-            }
+    for (const lang of order) {
+      const list = buckets[lang]
+      if (!list || list.length === 0) continue
+      if (kw) {
+        const hit = list.find(t => t.toLowerCase().includes(kw))
+        if (hit) return hit
+      }
+      return list[0]
+    }
+    for (const list of Object.values(buckets)) {
+      if (list && list.length > 0) return list[0]
+    }
+    return fallback || ""
+  }
 
-            const sortedLangs = Array.from(byLang.keys()).sort((a, b) => {
-                const ia = this.langPriority.indexOf(a);
-                const ib = this.langPriority.indexOf(b);
-                if (ia !== -1 && ib !== -1) return ia - ib;
-                if (ia !== -1) return -1;
-                if (ib !== -1) return 1;
-                return a.localeCompare(b);
-            });
+  _pickLocalizedMap(mapObj, fallback, preferredLang) {
+    if (!mapObj || typeof mapObj !== "object") return fallback || ""
+    const order = this._langPriority(preferredLang)
+    for (const lang of order) {
+      if (mapObj[lang] && String(mapObj[lang]).trim()) {
+        return String(mapObj[lang]).trim()
+      }
+    }
+    for (const val of Object.values(mapObj)) {
+      if (val && String(val).trim()) return String(val).trim()
+    }
+    return fallback || ""
+  }
 
-            const groupedChapters = {};
-            for (const lang of sortedLangs) {
-                const groupLabel = this.langLabels[lang] || lang.toUpperCase();
-                const map = {};
-                const list = byLang.get(lang) || [];
-                for (const ch of list) {
-                    const ca = ch.attributes || {};
-                    const volPart = ca.volume ? `Vol.${ca.volume} ` : "";
-                    const chPart = ca.chapter ? `Ch.${ca.chapter}` : "Oneshot";
-                    const titlePart = ca.title ? ` - ${ca.title}` : "";
-                    const groupRel = (ch.relationships || []).find((r) => r.type === "scanlation_group" && r.attributes && r.attributes.name);
-                    const groupSuffix = groupRel ? ` [${groupRel.attributes.name}]` : "";
-                    map[ch.id] = `${volPart}${chPart}${titlePart}${groupSuffix}`.trim();
-                }
-                if (Object.keys(map).length > 0) {
-                    groupedChapters[groupLabel] = map;
-                }
-            }
+  _buildCoverUrl(mangaId, fileName) {
+    if (!mangaId || !fileName) return ""
+    const q = String(this.loadSetting("coverQuality") || "512")
+    const suffix = q === "original" ? "" : `.${q}.jpg`
+    return `https://uploads.mangadex.org/covers/${mangaId}/${fileName}${suffix}`
+  }
 
-            const statusMap = { ongoing: "连载中", completed: "已完结", hiatus: "休刊", cancelled: "已取消" };
-            const tagsObj = {
-                "作者": authors.length > 0 ? authors : artists,
-                "状态": [statusMap[attr.status] || attr.status || "未知"],
-                "标签": tagNames,
-            };
+  _extractCover(manga) {
+    const rels = Array.isArray(manga && manga.relationships) ? manga.relationships : []
+    const coverRel = rels.find(r => r && r.type === "cover_art" && r.attributes && r.attributes.fileName)
+    return coverRel ? this._buildCoverUrl(manga.id, coverRel.attributes.fileName) : ""
+  }
 
-            return new ComicDetails({
-                title,
-                cover,
-                description: this._pickLocalized(attr.description, ""),
-                tags: tagsObj,
-                chapters: groupedChapters,
-                updateTime: attr.updatedAt ? String(attr.updatedAt).slice(0, 10) : "",
-            });
-        },
+  _extractAuthors(manga) {
+    const rels = Array.isArray(manga && manga.relationships) ? manga.relationships : []
+    const names = []
+    for (const r of rels) {
+      if ((r.type === "author" || r.type === "artist") && r.attributes && r.attributes.name) {
+        const n = String(r.attributes.name).trim()
+        if (n && !names.includes(n)) names.push(n)
+      }
+    }
+    return names
+  }
 
-        loadEp: async (comicId, epId) => {
-            const res = await this._apiGet(`/at-home/server/${encodeURIComponent(epId)}`);
-            const baseUrl = (res.baseUrl || "").replace(/\/+$/, "");
-            const ch = res.chapter || {};
-            const hash = ch.hash || "";
-            const quality = this.loadSetting("imageQuality") || "data";
-            const useSaver = quality === "data-saver" && Array.isArray(ch.dataSaver) && ch.dataSaver.length > 0;
-            const folder = useSaver ? "data-saver" : "data";
-            const files = useSaver ? ch.dataSaver : (ch.data || []);
-            if (!baseUrl || !hash || !Array.isArray(files) || files.length === 0) {
-                throw new Error("该章节暂无可用图片（可能为外链章节或尚未同步完成）");
-            }
-            return {
-                images: files.map((file) => `${baseUrl}/${folder}/${hash}/${file}`),
-            };
-        },
+  _extractTags(attr, preferredLang) {
+    const rawTags = Array.isArray(attr && attr.tags) ? attr.tags : []
+    const out = []
+    for (const t of rawTags) {
+      const name = this._pickLocalizedMap(t && t.attributes && t.attributes.name, "", preferredLang)
+      if (name && !out.includes(name)) out.push(name)
+    }
+    return out
+  }
 
-        onImageLoad: (url) => ({
-            url,
-            headers: {
-                "User-Agent": this.ua,
-                "Referer": "https://mangadex.org/",
-            },
-        }),
+  _toComic(manga, preferredLang, queryKeyword) {
+    const attr = (manga && manga.attributes) || {}
+    const authors = this._extractAuthors(manga)
+    return new Comic({
+      id: manga.id,
+      title: this._pickMangaTitle(attr, manga.id, preferredLang, queryKeyword),
+      subTitle: authors.join(" / "),
+      cover: this._extractCover(manga),
+      tags: this._extractTags(attr, preferredLang).slice(0, 6),
+      description: this._pickLocalizedMap(attr.description, "", preferredLang),
+    })
+  }
 
-        onThumbnailLoad: (url) => ({
-            url,
-            headers: {
-                "User-Agent": this.ua,
-                "Referer": "https://mangadex.org/",
-            },
-        }),
-    };
+  _buildUrl(path, params) {
+    const pairs = []
+    for (const [k, v] of Object.entries(params || {})) {
+      if (v === undefined || v === null || v === "") continue
+      if (Array.isArray(v)) {
+        for (const item of v) {
+          if (item !== undefined && item !== null && item !== "") {
+            pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`)
+          }
+        }
+      } else {
+        pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+      }
+    }
+    const qs = pairs.length ? `?${pairs.join("&")}` : ""
+    return `${this._apiBase()}${path}${qs}`
+  }
+
+  async _apiGet(path, params) {
+    const url = this._buildUrl(path, params)
+    const res = await Network.get(url, { Accept: "application/json" })
+    if (res.status === 429) {
+      const headers = res.headers || {}
+      const retryRaw = headers["retry-after"] || headers["Retry-After"] || "5"
+      const waitSec = Math.max(1, parseInt(String(retryRaw), 10) || 5)
+      if (typeof Guard !== "undefined" && Guard && typeof Guard.report === "function") {
+        Guard.report("short", waitSec)
+      }
+      throw new Error(`MangaDex 接口限流（HTTP 429），请 ${waitSec} 秒后重试`)
+    }
+    if (res.status < 200 || res.status >= 300) {
+      throw new Error(`MangaDex 请求失败（HTTP ${res.status}）`)
+    }
+    let data
+    try {
+      data = JSON.parse(res.body)
+    } catch (_) {
+      throw new Error("MangaDex 响应 JSON 解析失败")
+    }
+    if (data && data.result === "error") {
+      const detail = Array.isArray(data.errors) && data.errors[0] && data.errors[0].detail
+      throw new Error(detail ? `MangaDex API 错误：${detail}` : "MangaDex API 返回错误")
+    }
+    return data
+  }
+
+  async _queryMangaList(extraParams, page, limit, preferredLang, queryKeyword) {
+    const p = Math.max(1, Number(page || 1))
+    const pageSize = Math.min(48, Math.max(1, Number(limit || 24)))
+    const offset = (p - 1) * pageSize
+    if (offset >= 10000) return { comics: [], hasMore: false, maxPage: Math.floor(10000 / pageSize) }
+
+    const params = Object.assign(
+      {
+        limit: pageSize,
+        offset,
+        "includes[]": ["cover_art", "author", "artist"],
+        "contentRating[]": this._getRatings(),
+      },
+      extraParams || {},
+    )
+    const data = await this._apiGet("/manga", params)
+    const list = Array.isArray(data && data.data) ? data.data : []
+    const total = Math.min(Number((data && data.total) || list.length), 10000)
+    const maxPage = Math.max(1, Math.ceil(total / pageSize))
+    const comics = list.map(m => {
+      if (queryKeyword && preferredLang) this._rememberTitleLang(m.id, preferredLang)
+      return this._toComic(m, preferredLang, queryKeyword)
+    })
+    return { comics, hasMore: p < maxPage && comics.length > 0, maxPage }
+  }
+
+  _formatChapterName(ca, lang, groupName) {
+    const isZh = lang === "zh" || lang === "zh-hk"
+    const chNum = ca && ca.chapter ? String(ca.chapter).trim() : ""
+    const volNum = ca && ca.volume ? String(ca.volume).trim() : ""
+    const chTitle = ca && ca.title ? String(ca.title).trim() : ""
+
+    // 注意：MangaDex 的 volume 仅表示单话所属单行本卷号；
+    // 若同时存在 chapter 与 volume，严禁拼接 Vol.N 前缀，否则会被宿主归类为「卷」而非「话」。
+    let base
+    if (chNum) {
+      base = isZh ? `第${chNum}话` : `Ch.${chNum}`
+    } else if (volNum) {
+      base = isZh ? `第${volNum}卷` : `Vol.${volNum}`
+    } else {
+      base = isZh ? "短篇" : "Oneshot"
+    }
+
+    if (chTitle) base += ` - ${chTitle}`
+    if (groupName) base += ` [${groupName}]`
+    return base
+  }
+
+  _sortChapters(items) {
+    const parseNum = (v) => {
+      if (v === undefined || v === null || v === "") return Number.POSITIVE_INFINITY
+      const n = parseFloat(String(v))
+      return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY
+    }
+    return items.slice().sort((a, b) => {
+      const ca = parseNum(a.chapter)
+      const cb = parseNum(b.chapter)
+      if (ca !== cb) return ca - cb
+      const va = parseNum(a.volume)
+      const vb = parseNum(b.volume)
+      if (va !== vb) return va - vb
+      return String(a.publishAt || "").localeCompare(String(b.publishAt || ""))
+    })
+  }
+
+  comic = {
+    loadInfo: async (id, forceRefresh) => {
+      const force = forceRefresh === true || !!(forceRefresh && forceRefresh.forceRefresh)
+      const preferredLang = (this._titleLangHint && this._titleLangHint.get(id))
+        || this.loadSetting("titleLanguage")
+        || "zh"
+      const cacheKey = `${id}::${preferredLang}`
+      if (!force && this._infoCache && this._infoCache.has(cacheKey)) {
+        return this._infoCache.get(cacheKey)
+      }
+
+      const mangaRes = await this._apiGet(`/manga/${id}`, {
+        "includes[]": ["cover_art", "author", "artist"],
+      })
+      const manga = mangaRes && mangaRes.data
+      if (!manga) throw new Error("未找到该作品信息")
+      const attr = manga.attributes || {}
+
+      const langFilter = this._getChapterLangs()
+      const allRawChapters = []
+      const feedLimit = 500
+      for (let pageIdx = 0; pageIdx < 3; pageIdx++) {
+        const feedParams = {
+          limit: feedLimit,
+          offset: pageIdx * feedLimit,
+          "includes[]": ["scanlation_group"],
+          "contentRating[]": this._getRatings(),
+          "order[chapter]": "asc",
+          includeExternalUrl: 0,
+          includeEmptyPages: 0,
+        }
+        if (langFilter.length > 0) feedParams["translatedLanguage[]"] = langFilter
+        const feedRes = await this._apiGet(`/manga/${id}/feed`, feedParams)
+        const batch = Array.isArray(feedRes && feedRes.data) ? feedRes.data : []
+        allRawChapters.push(...batch)
+        const total = Number((feedRes && feedRes.total) || batch.length)
+        if (allRawChapters.length >= total || batch.length < feedLimit) break
+      }
+
+      const byLang = new Map()
+      for (const ch of allRawChapters) {
+        const ca = (ch && ch.attributes) || {}
+        if (ca.externalUrl || Number(ca.pages || 0) <= 0) continue
+        const lang = String(ca.translatedLanguage || "unknown").toLowerCase()
+        const rels = Array.isArray(ch.relationships) ? ch.relationships : []
+        const grp = rels.find(r => r && r.type === "scanlation_group" && r.attributes && r.attributes.name)
+        const groupName = grp ? String(grp.attributes.name).trim() : ""
+        if (!byLang.has(lang)) byLang.set(lang, [])
+        byLang.get(lang).push({
+          id: ch.id,
+          chapter: ca.chapter,
+          volume: ca.volume,
+          publishAt: ca.publishAt,
+          name: this._formatChapterName(ca, lang, groupName),
+        })
+      }
+
+      const langKeys = Array.from(byLang.keys()).sort((a, b) => {
+        const ia = this._langOrder.indexOf(a)
+        const ib = this._langOrder.indexOf(b)
+        if (ia !== -1 && ib !== -1) return ia - ib
+        if (ia !== -1) return -1
+        if (ib !== -1) return 1
+        return byLang.get(b).length - byLang.get(a).length
+      })
+
+      const chapters = []
+      for (const lang of langKeys) {
+        const groupLabel = this._langLabel[lang] || lang.toUpperCase()
+        const sorted = this._sortChapters(byLang.get(lang))
+        for (const item of sorted) {
+          chapters.push({ id: item.id, name: item.name, group: groupLabel })
+        }
+      }
+
+      const authors = this._extractAuthors(manga)
+      const details = new ComicDetails({
+        id: manga.id,
+        title: this._pickMangaTitle(attr, manga.id, preferredLang, ""),
+        subtitle: authors.join(" / "),
+        author: authors.join(" / "),
+        cover: this._extractCover(manga),
+        description: this._pickLocalizedMap(attr.description, "", preferredLang),
+        tags: this._extractTags(attr, preferredLang),
+        status: this._statusLabel[attr.status] || attr.status || "",
+        updateTime: attr.updatedAt ? String(attr.updatedAt).slice(0, 10) : "",
+        url: `${this._siteOrigin()}/title/${manga.id}`,
+        chapters,
+      })
+      if (this._infoCache) {
+        if (this._infoCache.size >= 100) {
+          const oldest = this._infoCache.keys().next().value
+          if (oldest !== undefined) this._infoCache.delete(oldest)
+        }
+        this._infoCache.set(cacheKey, details)
+      }
+      return details
+    },
+
+    loadEp: async (_comicId, epId) => {
+      const data = await this._apiGet(`/at-home/server/${epId}`, {})
+      const baseUrl = String((data && data.baseUrl) || "").replace(/\/+$/, "")
+      const ch = (data && data.chapter) || {}
+      const hash = ch.hash
+      if (!baseUrl || !hash) throw new Error("章节图片服务器返回异常")
+
+      const preferSaver = this.loadSetting("imageQuality") === "data-saver"
+      const files = (preferSaver && Array.isArray(ch.dataSaver) && ch.dataSaver.length > 0)
+        ? ch.dataSaver
+        : (Array.isArray(ch.data) ? ch.data : [])
+      const mode = (preferSaver && Array.isArray(ch.dataSaver) && ch.dataSaver.length > 0)
+        ? "data-saver"
+        : "data"
+
+      const images = files.map(f => `${baseUrl}/${mode}/${hash}/${f}`)
+      return { images }
+    },
+  }
 }
