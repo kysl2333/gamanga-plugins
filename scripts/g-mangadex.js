@@ -11,7 +11,7 @@
 class GMangaDex extends ComicSource {
   name = "G-MangaDex"
   key = "g-mangadex"
-  version = "1.1.2"
+  version = "1.1.3"
   minAppVersion = "1.0.0"
   url = "https://mangadex.org"
 
@@ -486,13 +486,14 @@ class GMangaDex extends ComicSource {
     const volNum = ca && ca.volume ? String(ca.volume).trim() : ""
     const chTitle = ca && ca.title ? String(ca.title).trim() : ""
 
-    // 注意：MangaDex 的 volume 仅表示单话所属单行本卷号；
-    // 若同时存在 chapter 与 volume，严禁拼接 Vol.N 前缀，否则会被宿主归类为「卷」而非「话」。
+    // 注意：MangaDex 平台条目均为单话/短篇/番外，不托管整本单行本；
+    // 即使 chapter 为空且仅填了 volume，也只代表所属卷的附赠番外，严禁拼接「第N卷 / Vol.N」，
+    // 否则会被宿主归类为「卷」而非「话」。
     let base
     if (chNum) {
       base = isZh ? `第${chNum}话` : `Ch.${chNum}`
     } else if (volNum) {
-      base = isZh ? `第${volNum}卷` : `Vol.${volNum}`
+      base = isZh ? `第${volNum}册番外` : `Extra (V${volNum})`
     } else {
       base = isZh ? "短篇" : "Oneshot"
     }

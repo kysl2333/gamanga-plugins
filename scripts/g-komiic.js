@@ -11,11 +11,34 @@
 class KomiicSource extends ComicSource {
   name = "G-Komiic";
   key = "g-komiic";
-  version = "2.2.0";
+  version = "2.3.0";
   minAppVersion = "1.0.0";
   url = "https://komiic.cc";
 
   settings = {
+    siteLine: {
+      title: "站点线路",
+      type: "select",
+      default: "cn",
+      options: [
+        { value: "cn", text: "中国大陆加速线路（komiic.cc）" },
+        { value: "intl", text: "主站 / 国际线路（komiic.com）" },
+        { value: "custom", text: "自定义镜像地址" },
+      ],
+      description: "大陆用户推荐使用 komiic.cc 加速线路；若站点切换新镜像可选自定义。",
+    },
+    baseUrl: {
+      title: "自定义主站地址",
+      type: "input",
+      default: "",
+      description: "仅在「自定义镜像地址」线路或需覆盖主站时填写（例如 https://komiic.cc）。",
+    },
+    hBaseUrl: {
+      title: "限制级分站地址（可选）",
+      type: "input",
+      default: "",
+      description: "留空自动跟随当前线路（https://h.komiic.cc 或 https://h.komiic.com）；可手动指定大陆加速镜像。",
+    },
     apiPath: {
       title: "GraphQL 接口路径",
       type: "input",
@@ -24,10 +47,10 @@ class KomiicSource extends ComicSource {
       description: "一般保持默认 /api/query；仅在站点迁移接口路径时修改。",
     },
     includeAdult: {
-      title: "搜索包含限制级内容",
+      title: "搜索包含限制级分站（h.komiic）",
       type: "switch",
       default: false,
-      description: "对应 searchComics 的 adult 参数（部分内容需登录后方可查看）。",
+      description: "开启后搜索将同步查询限制级分站（h.komiic.cc / 对应镜像）并与主站结果合并。",
     },
     checkQuota: {
       title: "每日图片配额查询",
@@ -57,6 +80,7 @@ class KomiicSource extends ComicSource {
         this._detailCache.clear();
         this._chapterTicketCache.clear();
         this._urlTicketCache.clear();
+        this._urlOriginCache.clear();
         return "已清空 Komiic 内存与票据缓存";
       },
     },
@@ -71,8 +95,8 @@ class KomiicSource extends ComicSource {
     maxParallelPages: 3,
     compactPrefetchOnly: true,
     detailAutoRefreshCooldownMs: 300000,
-    matchDomainHints: ["komiic.cc", "komiic.com"],
-    browserAllowedDomains: ["komiic.cc", "komiic.com"],
+    matchDomainHints: ["komiic.cc", "h.komiic.cc", "komiic.com", "h.komiic.com"],
+    browserAllowedDomains: ["komiic.cc", "h.komiic.cc", "komiic.com", "h.komiic.com"],
     mangaUrlTemplate: "/comic/{id}",
     searchUrlTemplate: "/search/{keyword}",
     loginUrl: "/login",
@@ -84,6 +108,7 @@ class KomiicSource extends ComicSource {
   };
 
   static _DEFAULT_ORIGIN = "https://komiic.cc";
+  static _INTL_ORIGIN = "https://komiic.com";
   static _PAGE_SIZE = 20;
   static _TICKET_TTL_MS = 480000;
   static _TICKET_MAX_CHAPTERS = 24;
@@ -144,13 +169,42 @@ class KomiicSource extends ComicSource {
   _detailCache = new Map();
   _chapterTicketCache = new Map();
   _urlTicketCache = new Map();
+  _urlOriginCache = new Map();
+
+  _normalizeOrigin(raw) {
+    const s = String(raw || "").trim().replace(/\/+$/, "");
+    if (/^https?:\/\/[^\s/]+/i.test(s)) {
+      return s.replace(/^(https?:\/\/[^/]+).*$/i, "$1");
+    }
+    return "";
+  }
 
   _resolveOrigin() {
-    const custom = String(this.loadSetting("baseUrl") || "").trim().replace(/\/+$/, "");
-    if (/^https?:\/\/[^\s/]+/i.test(custom)) {
-      return custom.replace(/^(https?:\/\/[^/]+).*$/i, "$1");
+    const line = String(this.loadSetting("siteLine") || "cn").trim();
+    const custom = this._normalizeOrigin(this.loadSetting("baseUrl"));
+    if (line === "custom") return custom || KomiicSource._DEFAULT_ORIGIN;
+    if (line === "intl") return KomiicSource._INTL_ORIGIN;
+    return custom || KomiicSource._DEFAULT_ORIGIN;
+  }
+
+  _resolveHOrigin() {
+    const customH = this._normalizeOrigin(this.loadSetting("hBaseUrl"));
+    if (customH) return customH;
+    const main = this._resolveOrigin();
+    const m = /^(https?:\/\/)([^/:?#]+)(.*)$/i.exec(main);
+    if (!m) return "https://h.komiic.cc";
+    const host = m[2].toLowerCase();
+    if (host.startsWith("h.")) return main;
+    const bare = host.startsWith("www.") ? host.slice(4) : host;
+    return m[1] + "h." + bare + (m[3] || "");
+  }
+
+  _parseComicRoute(rawId) {
+    const s = String(rawId || "").trim();
+    if (s.startsWith("h:")) {
+      return { isH: true, id: s.slice(2).trim(), origin: this._resolveHOrigin() };
     }
-    return KomiicSource._DEFAULT_ORIGIN;
+    return { isH: false, id: s, origin: this._resolveOrigin() };
   }
 
   _resolveApiPath() {
@@ -182,8 +236,8 @@ class KomiicSource extends ComicSource {
     );
   }
 
-  async _gql(query, variables) {
-    const origin = this._resolveOrigin();
+  async _gql(query, variables, explicitOrigin) {
+    const origin = explicitOrigin || this._resolveOrigin();
     const url = origin + this._resolveApiPath();
     const payload = JSON.stringify({ query: query, variables: variables || {} });
     const res = await Network.post(
@@ -222,22 +276,25 @@ class KomiicSource extends ComicSource {
     return root.data;
   }
 
-  _toComic(o) {
+  _toComic(o, isH) {
     if (!o || typeof o !== "object") return null;
-    const id = o.id !== undefined && o.id !== null ? String(o.id).trim() : "";
+    const rawId = o.id !== undefined && o.id !== null ? String(o.id).trim() : "";
     const title = String(o.title || "").trim();
-    if (!id || !title) return null;
+    if (!rawId || !title) return null;
+    const id = isH ? "h:" + rawId : rawId;
     const authors = Array.isArray(o.authors)
       ? o.authors.map((a) => (a && a.name ? String(a.name).trim() : "")).filter(Boolean)
       : [];
     const cover = typeof o.imageUrl === "string" && /^https?:\/\//i.test(o.imageUrl.trim())
       ? o.imageUrl.trim()
       : "";
+    const authorText = authors.join(" / ");
+    const subTitle = isH ? (authorText ? authorText + " · H" : "限制级 (H)") : authorText;
     return new Comic({
       id: id,
       title: title,
       cover: cover,
-      subTitle: authors.join(" / "),
+      subTitle: subTitle,
     });
   }
 
@@ -303,8 +360,17 @@ class KomiicSource extends ComicSource {
     }));
   }
 
-  _cacheUrlTicket(url, ticket) {
-    if (!url || !ticket) return;
+  _cacheUrlTicket(url, ticket, origin) {
+    if (!url) return;
+    if (origin) {
+      if (this._urlOriginCache.has(url)) this._urlOriginCache.delete(url);
+      else if (this._urlOriginCache.size >= KomiicSource._TICKET_MAX_URLS) {
+        const oldest = this._urlOriginCache.keys().next().value;
+        if (oldest !== undefined) this._urlOriginCache.delete(oldest);
+      }
+      this._urlOriginCache.set(url, origin);
+    }
+    if (!ticket) return;
     if (this._urlTicketCache.has(url)) this._urlTicketCache.delete(url);
     else if (this._urlTicketCache.size >= KomiicSource._TICKET_MAX_URLS) {
       const oldest = this._urlTicketCache.keys().next().value;
@@ -452,7 +518,53 @@ class KomiicSource extends ComicSource {
             orderBy: orderBy,
           });
           const rawList = Array.isArray(data.comicByCategories) ? data.comicByCategories : [];
-          const comics = rawList.map((o) => this._toComic(o)).filter(Boolean);
+          const comics = rawList.map((o) => this._toComic(o, false)).filter(Boolean);
+          const hasMore = rawList.length >= limit;
+          return { comics: comics, hasMore: hasMore, maxPage: hasMore ? p + 1 : p };
+        },
+      },
+      {
+        id: "h_site",
+        title: "限制级 (H站)",
+        supportsPagination: true,
+        filters: [
+          {
+            key: "orderBy",
+            label: "榜单",
+            default: "MONTH_VIEWS",
+            options: [
+              { value: "MONTH_VIEWS", label: "本月热门" },
+              { value: "RECENT", label: "最近更新" },
+              { value: "VIEWS", label: "总人气" },
+              { value: "MONTH_FAVORITES", label: "本月收藏" },
+              { value: "DATE_CREATED", label: "最新上架" },
+            ],
+          },
+        ],
+        load: async (page, filters) => {
+          const p = Math.max(1, Number(page || 1));
+          const limit = KomiicSource._PAGE_SIZE;
+          const hOrigin = this._resolveHOrigin();
+          const rawOrder = String((filters && filters.orderBy) || "MONTH_VIEWS");
+          let rawList;
+          if (rawOrder === "RECENT") {
+            const data = await this._gql(
+              KomiicSource._RECENT_QUERY,
+              { limit: limit, offset: (p - 1) * limit },
+              hOrigin,
+            );
+            rawList = Array.isArray(data.recentUpdate) ? data.recentUpdate : [];
+          } else {
+            const allowed = new Set(["MONTH_VIEWS", "VIEWS", "MONTH_FAVORITES", "DATE_CREATED"]);
+            const orderBy = allowed.has(rawOrder) ? rawOrder : "MONTH_VIEWS";
+            const data = await this._gql(
+              KomiicSource._HOT_QUERY,
+              { limit: limit, offset: (p - 1) * limit, orderBy: orderBy },
+              hOrigin,
+            );
+            rawList = Array.isArray(data.hotComics) ? data.hotComics : [];
+          }
+          const comics = rawList.map((o) => this._toComic(o, true)).filter(Boolean);
           const hasMore = rawList.length >= limit;
           return { comics: comics, hasMore: hasMore, maxPage: hasMore ? p + 1 : p };
         },
@@ -466,35 +578,52 @@ class KomiicSource extends ComicSource {
       const p = Math.max(1, Number(page || 1));
       if (!kw) return { comics: [], hasMore: false, maxPage: 1 };
       const limit = KomiicSource._PAGE_SIZE;
-      const data = await this._gql(KomiicSource._SEARCH_QUERY, {
+      const includeAdult = this._includeAdult();
+      const vars = {
         kw: kw,
         limit: limit,
         offset: (p - 1) * limit,
-        adult: this._includeAdult(),
-      });
-      const rawList = Array.isArray(data.searchComics) ? data.searchComics : [];
-      const comics = rawList.map((o) => this._toComic(o)).filter(Boolean);
-      const hasMore = rawList.length >= limit;
+        adult: includeAdult,
+      };
+      if (!includeAdult) {
+        const data = await this._gql(KomiicSource._SEARCH_QUERY, vars);
+        const rawList = Array.isArray(data.searchComics) ? data.searchComics : [];
+        const comics = rawList.map((o) => this._toComic(o, false)).filter(Boolean);
+        const hasMore = rawList.length >= limit;
+        return { comics: comics, hasMore: hasMore, maxPage: hasMore ? p + 1 : p };
+      }
+      const hOrigin = this._resolveHOrigin();
+      const [mainRes, hRes] = await Promise.all([
+        this._gql(KomiicSource._SEARCH_QUERY, vars).catch(() => null),
+        this._gql(KomiicSource._SEARCH_QUERY, vars, hOrigin).catch(() => null),
+      ]);
+      const mainRaw = mainRes && Array.isArray(mainRes.searchComics) ? mainRes.searchComics : [];
+      const hRaw = hRes && Array.isArray(hRes.searchComics) ? hRes.searchComics : [];
+      const comics = mainRaw
+        .map((o) => this._toComic(o, false))
+        .concat(hRaw.map((o) => this._toComic(o, true)))
+        .filter(Boolean);
+      const hasMore = mainRaw.length >= limit || hRaw.length >= limit;
       return { comics: comics, hasMore: hasMore, maxPage: hasMore ? p + 1 : p };
     },
   };
 
   comic = {
     loadInfo: async (id, forceRefresh) => {
-      const comicId = String(id || "").trim();
-      if (!comicId) throw new Error("Komiic 漫画 ID 为空");
-      const cacheKey = this._resolveOrigin() + "|" + comicId;
+      const route = this._parseComicRoute(id);
+      if (!route.id) throw new Error("Komiic 漫画 ID 为空");
+      const cacheKey = route.origin + "|" + route.id;
       if (!forceRefresh) {
         const cached = this._detailCache.get(cacheKey);
         if (cached && Date.now() - cached.ts <= 300000) return cached.value;
       }
 
       const [detailData, chaptersData] = await Promise.all([
-        this._gql(KomiicSource._DETAIL_QUERY, { id: comicId }),
-        this._gql(KomiicSource._CHAPTERS_QUERY, { id: comicId }),
+        this._gql(KomiicSource._DETAIL_QUERY, { id: route.id }, route.origin),
+        this._gql(KomiicSource._CHAPTERS_QUERY, { id: route.id }, route.origin),
       ]);
       const o = detailData && detailData.comicById;
-      if (!o) throw new Error("Komiic 未找到该漫画信息：" + comicId);
+      if (!o) throw new Error("Komiic 未找到该漫画信息：" + route.id);
 
       const authors = Array.isArray(o.authors)
         ? o.authors.map((a) => (a && a.name ? String(a.name).trim() : "")).filter(Boolean)
@@ -508,8 +637,8 @@ class KomiicSource extends ComicSource {
         : "";
 
       const details = new ComicDetails({
-        id: comicId,
-        title: String(o.title || comicId).trim(),
+        id: route.isH ? "h:" + route.id : route.id,
+        title: String(o.title || route.id).trim(),
         cover: cover,
         author: authors.join(" / "),
         status: String(o.status || "").trim(),
@@ -526,18 +655,20 @@ class KomiicSource extends ComicSource {
       return details;
     },
 
-    loadEp: async (_comicId, epId) => {
+    loadEp: async (comicId, epId) => {
       const chapterId = String(epId || "").trim();
       if (!chapterId) throw new Error("Komiic 章节 ID 为空");
-      const origin = this._resolveOrigin();
-      const cached = this._chapterTicketCache.get(chapterId);
+      const route = this._parseComicRoute(comicId);
+      const origin = route.origin;
+      const cacheKey = origin + "|" + chapterId;
+      const cached = this._chapterTicketCache.get(cacheKey);
       if (cached && Date.now() - cached.ts <= KomiicSource._TICKET_TTL_MS) {
-        this._chapterTicketCache.delete(chapterId);
-        this._chapterTicketCache.set(chapterId, cached);
+        this._chapterTicketCache.delete(cacheKey);
+        this._chapterTicketCache.set(cacheKey, cached);
         return { images: this._buildPageImages(cached.entries, origin) };
       }
 
-      const data = await this._gql(KomiicSource._TICKETS_QUERY, { c: chapterId });
+      const data = await this._gql(KomiicSource._TICKETS_QUERY, { c: chapterId }, origin);
       const rawList = Array.isArray(data.imageTicketsByChapterId)
         ? data.imageTicketsByChapterId
         : [];
@@ -552,7 +683,7 @@ class KomiicSource extends ComicSource {
         const width = Number.isFinite(w) && w > 0 ? Math.round(w) : 0;
         const height = Number.isFinite(h) && h > 0 ? Math.round(h) : 0;
         entries.push({ url: url, ticket: ticket, width: width, height: height });
-        this._cacheUrlTicket(url, ticket);
+        this._cacheUrlTicket(url, ticket, origin);
       }
       if (entries.length === 0) {
         throw new Error("Komiic 未获取到章节图片（可能是配额耗尽或需要登录）");
@@ -562,12 +693,12 @@ class KomiicSource extends ComicSource {
         const oldest = this._chapterTicketCache.keys().next().value;
         if (oldest !== undefined) this._chapterTicketCache.delete(oldest);
       }
-      this._chapterTicketCache.set(chapterId, { ts: Date.now(), entries: entries });
+      this._chapterTicketCache.set(cacheKey, { ts: Date.now(), entries: entries });
       return { images: this._buildPageImages(entries, origin) };
     },
 
     onImageLoad: async (url) => {
-      const origin = this._resolveOrigin();
+      const origin = this._urlOriginCache.get(url) || this._resolveOrigin();
       const ticket = this._getCachedUrlTicket(url);
       const headers = ticket
         ? { "X-Image-Ticket": ticket, Referer: origin + "/" }
