@@ -11,14 +11,14 @@
 class GMangaDex extends ComicSource {
   name = "G-MangaDex"
   key = "g-mangadex"
-  version = "1.1.0"
+  version = "1.1.1"
   minAppVersion = "1.0.0"
   url = "https://mangadex.org"
 
   capabilities = {
     requiresBrowser: false,
     strictGuard: false,
-    coverRefererRequired: false,
+    coverRefererRequired: true,
     downloadSupported: true,
     matchDomainHints: ["mangadex.org", "api.mangadex.org", "uploads.mangadex.org"],
     browserAllowedDomains: ["mangadex.org"],
@@ -614,7 +614,7 @@ class GMangaDex extends ComicSource {
     },
 
     loadEp: async (_comicId, epId) => {
-      const data = await this._apiGet(`/at-home/server/${epId}`, {})
+      const data = await this._apiGet(`/at-home/server/${epId}`, { forcePort443: "true" })
       const baseUrl = String((data && data.baseUrl) || "").replace(/\/+$/, "")
       const ch = (data && data.chapter) || {}
       const hash = ch.hash
@@ -631,5 +631,12 @@ class GMangaDex extends ComicSource {
       const images = files.map(f => `${baseUrl}/${mode}/${hash}/${f}`)
       return { images }
     },
+
+    onImageLoad: async (url) => new ImageLoadingConfig({
+      url,
+      headers: {
+        Referer: `${this._siteOrigin()}/`,
+      },
+    }),
   }
 }

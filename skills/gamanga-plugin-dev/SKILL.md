@@ -116,3 +116,4 @@ python -B tools/build_index.py --check
 | 安装时报插件脚本 `SHA-256 校验失败` | 本地脚本为 Windows `CRLF` 换行，推上 GitHub 后被 `.gitattributes` 转为 `LF` 导致哈希不匹配；统一转为 `LF` 并重跑 `python -B tools/build_index.py`（已内置自动归一化与 `--check` 拦截） |
 | 章节混排或倒序 | 站点返回乱序；在 `loadInfo` 内按 `group` 和数字序号自行排序 |
 | 单话被宿主误分到「卷」 | 章节名误拼接了 `Vol.N` / `第N卷` 前缀（如 `Vol.1 Ch.1`）；单话只保留 `第N话`/`Ch.N`，纯单行本才用卷前缀 |
+| 章节图片全部报 HTTP 403/404 | 图床开启了防盗链（如 MangaDex@Home 无 `Referer` 直接返回 404）；必须在 `comic.onImageLoad` 返回带站点 `Referer` 的 `ImageLoadingConfig`，并实测带/不带 `Referer` 的图片状态码 |
