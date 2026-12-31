@@ -8,10 +8,29 @@
  * - 直连 MangaDex API v5 与 MangaDex@Home CDN，无需浏览器过盾
  */
 
+const DISCOVER_LANGUAGE_FILTER = {
+  key: "language",
+  label: "语言",
+  default: "all",
+  options: [
+    { value: "all", label: "全部语言" },
+    { value: "zh,zh-hk", label: "中文" },
+    { value: "zh", label: "简体中文" },
+    { value: "zh-hk", label: "繁体中文" },
+    { value: "en", label: "English" },
+    { value: "ja", label: "日本語" },
+    { value: "ko", label: "한국어" },
+    { value: "es,es-la", label: "Español" },
+    { value: "pt-br,pt", label: "Português" },
+    { value: "fr", label: "Français" },
+    { value: "ru", label: "Русский" },
+  ],
+}
+
 class GMangaDex extends ComicSource {
   name = "G-MangaDex"
   key = "g-mangadex"
-  version = "1.1.3"
+  version = "1.1.4"
   minAppVersion = "1.0.0"
   url = "https://mangadex.org"
 
@@ -162,6 +181,27 @@ class GMangaDex extends ComicSource {
     return raw.split(",").map(s => s.trim()).filter(Boolean)
   }
 
+  _chapterLangFilterLabel() {
+    const raw = String(this.loadSetting("chapterLanguages") || "all").trim()
+    const presetLabels = {
+      "zh,zh-hk": "中文",
+      "zh,zh-hk,en": "中文/英文",
+      "zh,zh-hk,en,ja": "中/英/日文",
+      "en": "英文",
+      "ja": "日文",
+    }
+    if (presetLabels[raw]) return presetLabels[raw]
+    const langs = this._getChapterLangs()
+    if (langs.length === 0) return "全部语言"
+    return langs.map(l => (this._langLabel && this._langLabel[l]) || l.toUpperCase()).join(" / ")
+  }
+
+  _applyLanguageFilter(params, rawLang) {
+    if (!rawLang || rawLang === "all") return
+    const langs = String(rawLang).split(",").map(s => s.trim()).filter(Boolean)
+    if (langs.length > 0) params["availableTranslatedLanguage[]"] = langs
+  }
+
   _detectQueryLang(keyword) {
     const s = String(keyword || "").trim()
     if (!s) return null
@@ -194,11 +234,15 @@ class GMangaDex extends ComicSource {
         title: "精选推荐",
         subtitle: "热门关注与最新更新",
         supportsPagination: false,
-        load: async () => {
+        filters: [DISCOVER_LANGUAGE_FILTER],
+        load: async (_page, filters) => {
+          const f = filters || {}
+          const baseParams = { hasAvailableChapters: "true" }
+          this._applyLanguageFilter(baseParams, f.language)
           const [popular, latest, topRated] = await Promise.all([
-            this._queryMangaList({ hasAvailableChapters: "true", "order[followedCount]": "desc" }, 1, 10),
-            this._queryMangaList({ hasAvailableChapters: "true", "order[latestUploadedChapter]": "desc" }, 1, 12),
-            this._queryMangaList({ hasAvailableChapters: "true", "order[rating]": "desc" }, 1, 12),
+            this._queryMangaList(Object.assign({ "order[followedCount]": "desc" }, baseParams), 1, 10),
+            this._queryMangaList(Object.assign({ "order[latestUploadedChapter]": "desc" }, baseParams), 1, 12),
+            this._queryMangaList(Object.assign({ "order[rating]": "desc" }, baseParams), 1, 12),
           ])
           return {
             sections: [
@@ -216,6 +260,7 @@ class GMangaDex extends ComicSource {
         title: "分类排行",
         supportsPagination: true,
         filters: [
+          DISCOVER_LANGUAGE_FILTER,
           {
             key: "sort",
             label: "排序",
@@ -256,6 +301,7 @@ class GMangaDex extends ComicSource {
           const sortKey = f.sort || "followedCount"
           const params = { hasAvailableChapters: "true" }
           params[`order[${sortKey}]`] = "desc"
+          this._applyLanguageFilter(params, f.language)
           if (f.status && f.status !== "all") params["status[]"] = [f.status]
           if (f.demographic && f.demographic !== "all") params["publicationDemographic[]"] = [f.demographic]
           return this._queryMangaList(params, page, 24)
@@ -290,15 +336,29 @@ class GMangaDex extends ComicSource {
         ],
         default: "all",
       },
+      {
+        label: "语言",
+        type: "select",
+        options: [
+          "all-全部语言",
+          "zh,zh-hk-中文",
+          "en-English",
+          "ja-日本語",
+          "ko-한국어",
+        ],
+        default: "all",
+      },
     ],
     load: async (keyword, options, page) => {
       const kw = String(keyword || "").trim()
       const sortKey = (options && options[0]) || "relevance"
       const statusVal = (options && options[1]) || "all"
+      const langVal = (options && options[2]) || "all"
       const params = {}
       if (kw) params.title = kw
       params[`order[${sortKey}]`] = "desc"
       if (statusVal && statusVal !== "all") params["status[]"] = [statusVal]
+      this._applyLanguageFilter(params, langVal)
       const queryLang = this._detectQueryLang(kw)
       return this._queryMangaList(params, page, 24, queryLang, kw)
     },
@@ -526,7 +586,9 @@ class GMangaDex extends ComicSource {
       const preferredLang = (this._titleLangHint && this._titleLangHint.get(id))
         || this.loadSetting("titleLanguage")
         || "zh"
-      const cacheKey = `${id}::${preferredLang}`
+      const langFilter = this._getChapterLangs()
+      const ratings = this._getRatings()
+      const cacheKey = `${id}::${preferredLang}::${langFilter.join(",")}::${ratings.join(",")}`
       if (!force && this._infoCache && this._infoCache.has(cacheKey)) {
         return this._infoCache.get(cacheKey)
       }
@@ -538,7 +600,6 @@ class GMangaDex extends ComicSource {
       if (!manga) throw new Error("未找到该作品信息")
       const attr = manga.attributes || {}
 
-      const langFilter = this._getChapterLangs()
       const allRawChapters = []
       const feedLimit = 500
       for (let pageIdx = 0; pageIdx < 3; pageIdx++) {
@@ -546,7 +607,7 @@ class GMangaDex extends ComicSource {
           limit: feedLimit,
           offset: pageIdx * feedLimit,
           "includes[]": ["scanlation_group"],
-          "contentRating[]": this._getRatings(),
+          "contentRating[]": ratings,
           "order[chapter]": "asc",
           includeExternalUrl: 0,
           includeEmptyPages: 0,
@@ -595,6 +656,14 @@ class GMangaDex extends ComicSource {
         }
       }
 
+      let chapterNotice = ""
+      let cachedChapterNotice = ""
+      if (chapters.length === 0 && langFilter.length > 0) {
+        const langLabel = this._chapterLangFilterLabel()
+        chapterNotice = `当前语言筛选（${langLabel}）未找到章节，可在插件配置中调整语言`
+        cachedChapterNotice = `未找到「${langLabel}」章节；当前显示其他语言缓存，可能无法及时更新`
+      }
+
       const authors = this._extractAuthors(manga)
       const details = new ComicDetails({
         id: manga.id,
@@ -608,6 +677,8 @@ class GMangaDex extends ComicSource {
         updateTime: attr.updatedAt ? String(attr.updatedAt).slice(0, 10) : "",
         url: `${this._siteOrigin()}/title/${manga.id}`,
         chapters,
+        ...(chapterNotice ? { chapterNotice } : {}),
+        ...(cachedChapterNotice ? { cachedChapterNotice } : {}),
       })
       if (this._infoCache) {
         if (this._infoCache.size >= 100) {
