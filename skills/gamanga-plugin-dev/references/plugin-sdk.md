@@ -122,6 +122,16 @@ discover = {
             { value: "new", label: "最新" },
           ],
         },
+        {
+          key: "tags",
+          label: "题材",
+          type: "multi-select", // 可选，默认为单选；多选时 load(page, filters) 中 filters.tags 为 string[]
+          default: [],          // 可选，默认选中的 value 数组
+          options: [
+            { value: "action", label: "动作 / Action" },
+            { value: "sci-fi", label: "科幻 / Sci-Fi" },
+          ],
+        },
       ],
       load: async (page, filters) => ({
         comics: [],
@@ -134,6 +144,8 @@ discover = {
 };
 ```
 
+> **发现页筛选说明**：单选 `filters[key]` 传入 `string`，多选（`type: "multi-select"` 或 `multiSelect: true`）传入 `string[]`；若多选组内包含 `value: ""` 选项（如“全部”），宿主会在点击时自动清空已选并视为空数组高亮。当任意筛选项偏离默认值时，宿主会自动在筛选栏下方提供「重置筛选」按钮，插件无需自行实现。
+
 ---
 
 ## 6. `search` 与 `comic`
@@ -141,7 +153,9 @@ discover = {
 ### 6.1 搜索
 ```js
 search = {
-  // optionList: [{ label: "排序", type: "select"|"multi-select"|"dropdown", options: ["hot-热度"], default: "hot" }],
+  // optionList 控件支持 type: "select" | "multi-select" | "dropdown"
+  // options 同时支持 { value, label }（推荐，含连字符如 Sci-Fi / 中英对照不误切）与旧版 "value-标签" 字符串
+  // optionList: [{ label: "排序", type: "select", options: [{ value: "hot", label: "热度 / Hot" }], default: "hot" }],
   load: async (keyword, options, page) => {
     return { comics: [], hasMore: false, maxPage: 1 };
   },

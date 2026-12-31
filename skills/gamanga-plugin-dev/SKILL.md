@@ -52,7 +52,7 @@ metadata:
 
 - **原生元信息与可变域名**：填好 `name`、`key`（小写 `[a-z0-9_-]`）、`version`（SemVer 2.0.0）、`minAppVersion` 与真实站点根地址 `url`；所有请求统一经 `this.loadSetting("baseUrl")` 读取用户自定义地址回退至 `this.url`。
 - **专用版命名、统一简介与仓库 Form 元信息**：本仓库专用版插件统一使用文件名 `scripts/g-<slug>.js`、`key = "g-<slug>"`、`name = "G-XXXX"`（不加 `（专用）` 后缀），仓库简介统一采用 `<站点名> Gamanga 原生插件` 格式（不加 `V2`、`完全版` 等杂乱后缀）；并在 `tools/build_index.py` 中维护该源的 Form 标签字段（固定展示顺位：`专用`/`兼容` → 类型 `漫画`/`图库` → 语言 → `需浏览器` → `需登录` → `NSFW` 置末）。
-- **原生发现页与刷新穿透**：优先实现 `discover.tabs`（支持 `featured` / `row` / `grid` 布局与 `filters`）；实现 `comic.loadInfo(id, forceRefresh)` 并在 `forceRefresh === true` 时穿透内存缓存。
+- **原生发现页与刷新穿透**：优先实现 `discover.tabs`（支持 `featured` / `row` / `grid` 布局、单选/多选 `filters` 与宿主自动「重置筛选」）；`search.optionList` 的 `options` 优先使用 `{ value, label }` 对象格式（避免连字符标签如 `Sci-Fi` 被字符串 `-` 切错）；实现 `comic.loadInfo(id, forceRefresh)` 并在 `forceRefresh === true` 时穿透内存缓存。
 - **容器隔离与 URL 直达优先**：
   - 提取列表或榜单时，必须限定在**主列表专属容器**内查询，**严禁**对整个 `document` 扫链接（避免把轮播 Banner 或侧栏推荐混入或覆盖真实筛选结果）；主列表尚未渲染时返回 `null` 继续轮询，绝不降级全页扫描。
   - 榜单/分类/筛选/分页只要存在 URL 参数形态，一律直接拼接目标 URL 加载，**避免**先开默认页再盲点 DOM Tab（更快、更稳且不易失效）。
