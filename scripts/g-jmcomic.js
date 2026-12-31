@@ -7,7 +7,7 @@
 class JmComicSource extends ComicSource {
   name = "G-禁漫天堂";
   key = "g-jmcomic";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://www.cdnutc.club";
 
@@ -346,10 +346,10 @@ class JmComicSource extends ComicSource {
         label: "排序",
         type: "select",
         options: [
-          "mr-最新",
-          "mv-最多观看",
-          "tf-最多爱心",
-          "mp-最多图片",
+          { value: "mr", label: "最新" },
+          { value: "mv", label: "最多观看" },
+          { value: "tf", label: "最多爱心" },
+          { value: "mp", label: "最多图片" },
         ],
         default: "mr",
       },

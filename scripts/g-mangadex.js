@@ -43,7 +43,7 @@ const DISCOVER_LANGUAGE_FILTER = {
 class GMangaDex extends ComicSource {
   name = "G-MangaDex"
   key = "g-mangadex"
-  version = "1.1.5"
+  version = "1.1.6"
   minAppVersion = "1.0.0"
   url = "https://mangadex.org"
 
@@ -361,11 +361,11 @@ class GMangaDex extends ComicSource {
         label: "排序",
         type: "select",
         options: [
-          "relevance-相关度",
-          "followedCount-热门关注",
-          "latestUploadedChapter-最新更新",
-          "rating-高分排行",
-          "createdAt-最新收录",
+          { value: "relevance", label: "相关度" },
+          { value: "followedCount", label: "热门关注" },
+          { value: "latestUploadedChapter", label: "最新更新" },
+          { value: "rating", label: "高分排行" },
+          { value: "createdAt", label: "最新收录" },
         ],
         default: "relevance",
       },
@@ -373,11 +373,11 @@ class GMangaDex extends ComicSource {
         label: "状态",
         type: "select",
         options: [
-          "all-全部",
-          "ongoing-连载中",
-          "completed-已完结",
-          "hiatus-休刊中",
-          "cancelled-已取消",
+          { value: "all", label: "全部" },
+          { value: "ongoing", label: "连载中" },
+          { value: "completed", label: "已完结" },
+          { value: "hiatus", label: "休刊中" },
+          { value: "cancelled", label: "已取消" },
         ],
         default: "all",
       },
@@ -385,11 +385,11 @@ class GMangaDex extends ComicSource {
         label: "地区",
         type: "select",
         options: [
-          "all-全部地区",
-          "ja-日漫",
-          "ko-韩漫",
-          "zh,zh-hk-国漫",
-          "en-欧美",
+          { value: "all", label: "全部地区" },
+          { value: "ja", label: "日漫" },
+          { value: "ko", label: "韩漫" },
+          { value: "zh,zh-hk", label: "国漫" },
+          { value: "en", label: "欧美" },
         ],
         default: "all",
       },
@@ -397,11 +397,11 @@ class GMangaDex extends ComicSource {
         label: "章节语言",
         type: "select",
         options: [
-          "all-全部语言",
-          "zh,zh-hk-中文",
-          "en-English",
-          "ja-日本語",
-          "ko-한국어",
+          { value: "all", label: "全部语言" },
+          { value: "zh,zh-hk", label: "中文" },
+          { value: "en", label: "English" },
+          { value: "ja", label: "日本語" },
+          { value: "ko", label: "한국어" },
         ],
         default: "all",
       },

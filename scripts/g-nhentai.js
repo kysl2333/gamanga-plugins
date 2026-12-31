@@ -8,7 +8,7 @@
 class NhentaiSource extends ComicSource {
   name = "G-nhentai";
   key = "g-nhentai";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://nhentai.net";
 
@@ -99,6 +99,12 @@ class NhentaiSource extends ComicSource {
     });
     const status = Number((res && res.status) || 0);
     if (status === 404) return null;
+    if (status === 429) {
+      const retryAfter = Number((res && res.headers && (res.headers["retry-after"] || res.headers["Retry-After"])) || 15);
+      const waitSec = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(120, Math.ceil(retryAfter)) : 15;
+      if (typeof Guard !== "undefined" && Guard.report) Guard.report("short", waitSec);
+      throw new Error("nhentai 请求过于频繁（HTTP 429），请 " + waitSec + " 秒后重试");
+    }
     if (status < 200 || status >= 300) {
       throw new Error("nhentai API 请求失败（HTTP " + status + "）：" + path);
     }
@@ -206,11 +212,11 @@ class NhentaiSource extends ComicSource {
         label: "排序",
         type: "select",
         options: [
-          "date-最新",
-          "popular-总热门",
-          "popular-month-本月热门",
-          "popular-week-本周热门",
-          "popular-today-今日热门",
+          { value: "date", label: "最新" },
+          { value: "popular", label: "总热门" },
+          { value: "popular-month", label: "本月热门" },
+          { value: "popular-week", label: "本周热门" },
+          { value: "popular-today", label: "今日热门" },
         ],
         default: "date",
       },

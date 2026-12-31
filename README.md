@@ -40,12 +40,14 @@ https://cdn.jsdelivr.net/gh/kysl2333/gamanga-plugins@main/index.json
 | --- | --- | --- | --- |
 | `g-copymanga` | **G-拷贝漫画** | `4.3.0` | 发现页、搜索、账号登录、章节分组、强制刷新、自定义地址、防封策略 |
 | `g-goda` | **G-Goda漫画** | `2.0.0` | 发现页、搜索、章节分组、自定义地址 |
-| `g-komiic` | **G-Komiic** | `2.2.0` | 发现页、分类筛选、搜索、账号登录、章节分组、自定义地址 |
+| `g-komiic` | **G-Komiic** | `2.3.0` | 发现页、分类筛选、搜索、账号登录、章节分组、自定义地址 |
 | `g-mangabz` | **G-MangaBZ** | `2.0.0` | 发现页、题材筛选、搜索、章节分组、自定义地址 |
+| `g-mangadex` | **G-MangaDex** | `1.1.6` | 发现页、多语言与地区筛选、搜索、章节按语言分组、自定义地址 |
+| `g-rawkuma` | **G-Rawkuma** | `1.0.0` | 发现页、全库 48 题材中英对照筛选、榜单/完结分类、搜索、原生图尺寸透传、自定义地址 |
 | `g-hitomi` | **G-Hitomi** | `1.0.0` | NSFW · 发现页、多语言与类型筛选、搜索、自定义地址 |
-| `g-jmcomic` | **G-禁漫天堂** | `1.0.0` | NSFW · 发现页、榜单与分类筛选、搜索、章节分组、自定义地址 |
-| `g-nhentai` | **G-nhentai** | `1.0.0` | NSFW · 发现页、语言与榜单筛选、搜索、自定义地址 |
-| `g-wnacg` | **G-紳士漫畫** | `1.0.0` | NSFW · 发现页、分类筛选、搜索、自定义地址 |
+| `g-jmcomic` | **G-禁漫天堂** | `1.0.1` | NSFW · 发现页、榜单与分类筛选、搜索、章节分组、自定义地址 |
+| `g-nhentai` | **G-nhentai** | `1.0.1` | NSFW · 发现页、语言与榜单筛选、搜索、自定义地址 |
+| `g-wnacg` | **G-紳士漫畫** | `1.0.1` | NSFW · 发现页、分类筛选、搜索、自定义地址 |
 
 ## 使用 AI 编写自定义插件（Agent Skill）
 
@@ -80,7 +82,9 @@ gamanga-plugins/
 │   ├── g-jmcomic.js                  # G-禁漫天堂
 │   ├── g-komiic.js                   # G-Komiic
 │   ├── g-mangabz.js                  # G-MangaBZ
+│   ├── g-mangadex.js                 # G-MangaDex
 │   ├── g-nhentai.js                  # G-nhentai
+│   ├── g-rawkuma.js                  # G-Rawkuma
 │   └── g-wnacg.js                    # G-紳士漫畫
 ├── skills/
 │   └── gamanga-plugin-dev/           # 跨工具 Agent Skill（支持 npx skills add）

@@ -7,7 +7,7 @@
 class WnacgSource extends ComicSource {
   name = "G-紳士漫畫";
   key = "g-wnacg";
-  version = "1.0.0";
+  version = "1.0.1";
   minAppVersion = "1.0.0";
   url = "https://www.wnacg.com";
 
@@ -257,8 +257,8 @@ class WnacgSource extends ComicSource {
         label: "排序",
         type: "select",
         options: [
-          "create_time_DESC-最新发布",
-          "create_time_ASC-最早发布",
+          { value: "create_time_DESC", label: "最新发布" },
+          { value: "create_time_ASC", label: "最早发布" },
         ],
         default: "create_time_DESC",
       },

@@ -63,6 +63,7 @@ FORM_META = {
     "g-mangabz": ("漫画", ["CN"], False, False, False),
     "g-mangadex": ("漫画", ["多语言"], False, False, False),
     "g-nhentai": ("图库", ["多语言"], True, False, False),
+    "g-rawkuma": ("漫画", ["JP"], False, False, False),
     "g-wnacg": ("图库", ["CN"], True, False, False),
 }
 

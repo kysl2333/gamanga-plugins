@@ -53,10 +53,10 @@
   {
     "key": "g-jmcomic",
     "name": "G-禁漫天堂",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "fileName": "scripts/g-jmcomic.js",
     "description": "禁漫天堂（JMComic）Gamanga 原生插件",
-    "sha256": "b1eb6e04d9f43222e16932bbbac18cda93016afb9de1284c20677266de15f614",
+    "sha256": "79396cb734aacbf4ab28d10a8ad36078fce88e81d50847706c34c762d4763aae",
     "dedicated": true,
     "category": "漫画",
     "languages": [
@@ -65,7 +65,7 @@
     "nsfw": true,
     "requiresBrowser": false,
     "requiresLogin": false,
-    "updatedAt": "2026-12-27"
+    "updatedAt": "2026-12-31"
   },
   {
     "key": "g-komiic",
@@ -104,10 +104,10 @@
   {
     "key": "g-mangadex",
     "name": "G-MangaDex",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "fileName": "scripts/g-mangadex.js",
     "description": "MangaDex（官方 API v5）Gamanga 原生插件",
-    "sha256": "930df673cc099f10f12f3a46c7f0e5f03aca5ee712e4e69306478e7647192a52",
+    "sha256": "a7e1bf3e8f79b9c4f3b014abbf9b32c3ea452b635a92eeec0e8c40bf2a675246",
     "dedicated": true,
     "category": "漫画",
     "languages": [
@@ -121,10 +121,10 @@
   {
     "key": "g-nhentai",
     "name": "G-nhentai",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "fileName": "scripts/g-nhentai.js",
     "description": "nhentai Gamanga 原生插件",
-    "sha256": "ddd40e8acf2315a43cee7048af7589555ecb45a514303df631ae552022367840",
+    "sha256": "e200375a19c4279271927d06fd04364baa25e04601921646c252061532b9e79a",
     "dedicated": true,
     "category": "图库",
     "languages": [
@@ -133,15 +133,32 @@
     "nsfw": true,
     "requiresBrowser": false,
     "requiresLogin": false,
-    "updatedAt": "2026-12-27"
+    "updatedAt": "2026-12-31"
+  },
+  {
+    "key": "g-rawkuma",
+    "name": "G-Rawkuma",
+    "version": "1.0.0",
+    "fileName": "scripts/g-rawkuma.js",
+    "description": "Rawkuma Gamanga 原生插件",
+    "sha256": "14479ce56b04795536a45c0bb06c8f942ed9613fdc1cdedd04e5885860eb40b2",
+    "dedicated": true,
+    "category": "漫画",
+    "languages": [
+      "JP"
+    ],
+    "nsfw": false,
+    "requiresBrowser": false,
+    "requiresLogin": false,
+    "updatedAt": "2026-12-31"
   },
   {
     "key": "g-wnacg",
     "name": "G-紳士漫畫",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "fileName": "scripts/g-wnacg.js",
     "description": "紳士漫畫（WNACG）Gamanga 原生插件",
-    "sha256": "10ad7d7479aff28a78eb2cb176b70d1e85dd0728cc6e3c86f614231fad568aba",
+    "sha256": "7e5e533e0d19b60a69dd4b15272c2e660c85c0810e69b2a4a96c09492c73c050",
     "dedicated": true,
     "category": "图库",
     "languages": [
@@ -150,6 +167,6 @@
     "nsfw": true,
     "requiresBrowser": false,
     "requiresLogin": false,
-    "updatedAt": "2026-12-27"
+    "updatedAt": "2026-12-31"
   }
 ]
